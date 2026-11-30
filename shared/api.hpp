@@ -391,6 +391,8 @@ namespace i2c::functions {
     // COPIES OF FREQUENTLY INLINED NON-API LIBIL2CPP FUNCTIONS:
     char const* MetadataCache_GetStringFromIndex(StringIndex index);
     Il2CppTypeDefinition const* MetadataCache_GetTypeDefinitionFromIndex(TypeDefinitionIndex index);
+    // Unity's handle for a type definition; MetadataCache_GetTypeDefinitionFromIndex returns a decoded copy instead
+    Il2CppMetadataTypeHandle MetadataCache_GetTypeHandleFromIndex(TypeDefinitionIndex index);
     TypeDefinitionIndex MetadataCache_GetExportedTypeFromIndex(TypeDefinitionIndex index);
     Il2CppGenericContainer const* MetadataCache_GetGenericContainerFromIndex(GenericContainerIndex index);
     Il2CppGenericParameter const* MetadataCache_GetGenericParameterFromIndex(GenericParameterIndex index);

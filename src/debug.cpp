@@ -255,9 +255,7 @@ add_nested_types_to_name(Il2CppNameToTypeHandleHashTable* table, char const* nam
     char* p_name = reinterpret_cast<char*>(i2c::gc_alloc_specific(name.size() + 1 * sizeof(char)));
     strlcpy(p_name, name.c_str(), name.length() + 1);
 
-    auto type_definition = i2c::functions::MetadataCache_GetTypeDefinition(klass);
-    // GlobalMetadata.cpp shows Il2CppMetadataTypeHandle == Il2CppTypeDefinition const*
-    auto handle = reinterpret_cast<Il2CppMetadataTypeHandle>(type_definition);
+    auto handle = klass->typeMetadataHandle;
     table->insert(std::make_pair(std::make_pair(namespaze, (char const*) p_name), handle));
 
     void* iter = NULL;
@@ -290,8 +288,7 @@ static void add_type_to_name(Il2CppImage const* img, TypeDefinitionIndex index) 
     if (img != i2c::functions::get_corlib()) {
         add_nested_types_to_name(img, type_definition);
     }
-    // GlobalMetadata.cpp shows Il2CppMetadataTypeHandle == Il2CppTypeDefinition const*
-    auto handle = reinterpret_cast<Il2CppMetadataTypeHandle>(type_definition);
+    auto handle = i2c::functions::MetadataCache_GetTypeHandleFromIndex(index);
     img->nameToClassHashTable->insert(
         std::make_pair(
             std::make_pair(

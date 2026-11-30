@@ -40,12 +40,12 @@
       "id": "beatsaber-hook"
     },
     "dependencies": {
-      "scotland2": {
-        "versionRange": "^0.1.2",
+      "libil2cpp": {
+        "versionRange": "^39.0.0",
         "qmod": "none"
       },
-      "libil2cpp": {
-        "versionRange": "^0.5.0",
+      "scotland2": {
+        "versionRange": "^0.1.2",
         "qmod": "none"
       },
       "paper2_scotland2": {
@@ -72,9 +72,9 @@
     }
   },
   "restoredDependencies": {
-    "fmt": {
-      "restoredVersion": "12.2.1",
-      "qpkgChecksum": "918012cba1ed2c388ffab91a7bf66e101d0afea8581f0aad9d971097f4217e7d",
+    "libil2cpp": {
+      "restoredVersion": "39.0.0",
+      "qpkgChecksum": "d72a3dca22cd970536265e4a5df7e45900dadb9cb473800ff35c4bd6421db5aa",
       "restoredBinaries": [],
       "restoredEnv": {}
     },
@@ -83,20 +83,6 @@
       "qpkgChecksum": "8d22948cd286bd225d78fbf3affb374b1105cf9431767855f2066ce358888a55",
       "restoredBinaries": [
         "libcapstone.a"
-      ],
-      "restoredEnv": {}
-    },
-    "libil2cpp": {
-      "restoredVersion": "0.5.0",
-      "qpkgChecksum": "179ce3221bc6bb283e752544089acb6f60a22ed174617545baef19f28fde6bc9",
-      "restoredBinaries": [],
-      "restoredEnv": {}
-    },
-    "paper2_scotland2": {
-      "restoredVersion": "4.8.1",
-      "qpkgChecksum": "da6439e3f0f09384cdcf95ee5329ad990ae8d0f96b0e661b093231a955b21f75",
-      "restoredBinaries": [
-        "build/arm64-v8a/libpaper2_scotland2.so"
       ],
       "restoredEnv": {}
     },
@@ -114,6 +100,20 @@
       "restoredBinaries": [
         "build/libflamingo.so"
       ],
+      "restoredEnv": {}
+    },
+    "paper2_scotland2": {
+      "restoredVersion": "4.8.1",
+      "qpkgChecksum": "da6439e3f0f09384cdcf95ee5329ad990ae8d0f96b0e661b093231a955b21f75",
+      "restoredBinaries": [
+        "build/arm64-v8a/libpaper2_scotland2.so"
+      ],
+      "restoredEnv": {}
+    },
+    "fmt": {
+      "restoredVersion": "12.2.1",
+      "qpkgChecksum": "918012cba1ed2c388ffab91a7bf66e101d0afea8581f0aad9d971097f4217e7d",
+      "restoredBinaries": [],
       "restoredEnv": {}
     }
   },
