@@ -1,10 +1,10 @@
 #pragma once
 
 #include "config.hpp"
-#include "capstone/shared/capstone/capstone.h"
-#include "capstone/shared/platform.h"
-#include "flamingo/shared/installer.hpp"
-#include "flamingo/shared/target-data.hpp"
+#include "capstone/capstone/capstone.h"
+#include "capstone/platform.h"
+#include "flamingo/installer.hpp"
+#include "flamingo/target-data.hpp"
 
 namespace cs {
     csh get_handle();

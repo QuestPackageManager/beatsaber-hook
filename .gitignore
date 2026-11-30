@@ -32,6 +32,8 @@ build/
 CMakeCache.txt
 
 *.cmake
+!cmake/qpm-toolchain.cmake
+toolchain.json
 
 compile_commands.json
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "config.hpp"
-#include "paper2_scotland2/shared/backtrace.hpp"
+#include "paper2_scotland2/backtrace.hpp"
 
 #include <android/log.h>
 #include <android/log_macros.h>
@@ -157,14 +157,6 @@ namespace i2c {
 
     template <typename T, typename R>
     using change_result_t = std::conditional_t<is_result_v<T>, result<R>, R>;
-}
-
-// fmt is weird - this needs to be in the std namespace because the underlying type for result is in std
-namespace std {
-    template <typename T>
-    std::string format_as(i2c::result<T> res) {
-        return res ? fmt::format("{}", res.value()) : res.error();
-    }
 }
 
 // function_ptr_t courtesy of DaNike

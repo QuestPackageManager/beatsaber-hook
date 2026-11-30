@@ -1,0 +1,70 @@
+{
+  "configVersion": "2.0.0",
+  "id": "beatsaber-hook",
+  "version": "9.4.3",
+  "additionalData": {
+    "description": "",
+    "license": "",
+    "url": "https://github.com/QuestPackageManager/beatsaber-hook"
+  },
+  "workspace": {
+    "scripts": {
+      "build": [
+        "pwsh ./build.ps1"
+      ],
+      "qmod": [
+        "qpm qmod zip"
+      ],
+      "tests": [
+        "qpm qmod zip test-beatsaber-hook --import mod.tests.json"
+      ]
+    },
+    "ndk": "^29.0.14206865",
+    "outBinaries": [
+      "build/libbeatsaber-hook.so"
+    ],
+    "toolchainOut": "toolchain.json",
+    "cmake": true
+  },
+  "qmod": {
+    "id": "beatsaber-hook",
+    "template": "mod.template.json",
+    "output": "beatsaber-hook",
+    "searchDirs": [
+      "./build",
+      "./extern/libs"
+    ],
+    "includeFiles": []
+  },
+  "dependencies": {
+    "scotland2": {
+      "versionRange": "^0.1.2",
+      "qmod": "none"
+    },
+    "libil2cpp": {
+      "versionRange": "^0.5.0",
+      "qmod": "none"
+    },
+    "paper2_scotland2": {
+      "versionRange": "^4.4.0",
+      "qmod": "required"
+    },
+    "flamingo": {
+      "versionRange": "^1.2.1",
+      "qmod": "required"
+    }
+  },
+  "devDependencies": {
+    "capstone": {
+      "versionRange": "^5.0.9",
+      "qmod": "required"
+    }
+  },
+  "dependenciesDirectory": "extern",
+  "sharedDirectory": "shared",
+  "compileOptions": {
+    "cppFlags": [
+      "-Wno-extra-qualification"
+    ]
+  }
+}
