@@ -75,6 +75,7 @@ function(shared_setup TARGET)
     # libil2cpp exports its header root as an include path; keep Unity's headers out of -Werror
     target_include_directories(${TARGET} SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/extern/includes/libil2cpp/libil2cpp)
 
+
     add_custom_command(
         TARGET ${TARGET}
         POST_BUILD
