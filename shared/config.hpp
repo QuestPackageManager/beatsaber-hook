@@ -1,6 +1,6 @@
 #pragma once
 
-#include "paper2_scotland2/shared/logger.hpp"
+#include "paper2_scotland2/logger.hpp"
 
 namespace i2c {
     static constexpr auto const logger = Paper::ConstLoggerContext("beatsaber-hook");

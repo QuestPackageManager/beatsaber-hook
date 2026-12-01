@@ -1,6 +1,6 @@
 #include "config.hpp"
 #include "tests.hpp"
-#include "scotland2/shared/modloader.h"
+#include "scotland2/modloader.h"
 
 static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
 

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "find.hpp"
-#include "flamingo/shared/hook-data.hpp"
-#include "flamingo/shared/hook-metadata.hpp"
-#include "flamingo/shared/installer.hpp"
+#include "flamingo/hook-data.hpp"
+#include "flamingo/hook-metadata.hpp"
+#include "flamingo/installer.hpp"
 
 #ifndef __aarch64__
 #error Hooking is only supported on ARM64 platforms!
