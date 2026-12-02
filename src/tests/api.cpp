@@ -55,6 +55,32 @@ TEST(global_metadata_type_definition_lookup) {
     }
 }
 
+// Metadata v39 records are decoded copies, while Unity's handles point at the packed rows
+TEST(metadata_record_accessors) {
+    using namespace i2c::functions;
+    initialize();
+
+    auto* list = class_from_name(get_corlib(), "System.Collections.Generic", "List`1");
+    auto index = MetadataCache_GetIndexForTypeDefinition(list);
+    auto* definition = MetadataCache_GetTypeDefinitionFromIndex(index);
+    if (std::string_view(MetadataCache_GetStringFromIndex(definition->nameIndex)) != "List`1" ||
+        MetadataCache_GetTypeHandleFromIndex(index) != list->typeMetadataHandle || MetadataCache_GetIndexForTypeDefinition(definition) != index) {
+        LOG_FAIL("List`1 type definition {} did not round-trip", index);
+    } else {
+        LOG_OK("List`1 type definition {} round-tripped", index);
+    }
+
+    auto* container = MetadataCache_GetGenericContainerFromIndex(definition->genericContainerIndex);
+    auto* parameter = MetadataCache_GetGenericParameterFromIndex(container->genericParameterStart);
+    auto* add_parameter = method_get_param(class_get_method_from_name(list, "Add", 1), 0);
+    if (std::string_view(MetadataCache_GetStringFromIndex(parameter->nameIndex)) != "T" ||
+        MetadataCache_GetGenericParameterIndexFromParameter(add_parameter->data.genericParameterHandle) != container->genericParameterStart) {
+        LOG_FAIL("List`1 generic parameter {} did not round-trip", container->genericParameterStart);
+    } else {
+        LOG_OK("List`1 generic parameter T round-tripped");
+    }
+}
+
 // Assembly enumeration and presence checks
 TEST(assembly_enumeration) {
     LOG_OK("Starting assembly enumeration test");

@@ -74,6 +74,9 @@ function(shared_setup TARGET)
 
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
+    # libil2cpp exports its header root as an include path; keep Unity's headers out of -Werror
+    target_include_directories(${TARGET} SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/extern/includes/libil2cpp/libil2cpp)
+
 
     add_custom_command(
         TARGET ${TARGET}
@@ -91,6 +94,11 @@ FILE(GLOB c_file_list ${SOURCE_DIR}/*.c)
 
 # Add all source files to compilation
 add_library(${COMPILE_ID} SHARED ${cpp_file_list} ${c_file_list})
+
+# Unity's reader for packed metadata v39 records, hidden so libil2cpp's copies are not interposed
+set(IL2CPP_METADATA_DESERIALIZATION ${CMAKE_CURRENT_SOURCE_DIR}/extern/includes/libil2cpp/libil2cpp/vm/MetadataDeserialization.cpp)
+target_sources(${COMPILE_ID} PRIVATE ${IL2CPP_METADATA_DESERIALIZATION})
+set_source_files_properties(${IL2CPP_METADATA_DESERIALIZATION} PROPERTIES COMPILE_OPTIONS "-fvisibility=hidden;-w")
 
 shared_setup(${COMPILE_ID})
 
