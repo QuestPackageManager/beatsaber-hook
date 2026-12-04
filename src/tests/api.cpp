@@ -81,6 +81,42 @@ TEST(metadata_record_accessors) {
     }
 }
 
+TEST(array_class_metadata_lookup) {
+    using namespace i2c::functions;
+    initialize();
+
+    auto* element = defaults->int32_class;
+    if (!element || !element->typeMetadataHandle) {
+        LOG_FAIL("System.Int32 has no metadata handle");
+        return;
+    }
+    auto index = MetadataCache_GetIndexForTypeDefinition(element);
+    if (index == kTypeDefinitionIndexInvalid || MetadataCache_GetTypeHandleFromIndex(index) != element->typeMetadataHandle) {
+        LOG_FAIL("System.Int32 metadata handle did not round-trip (index {})", index);
+        return;
+    }
+    LOG_OK("System.Int32 metadata handle round-tripped (index {})", index);
+
+    for (unsigned rank : {1u, 2u}) {
+        auto* array = array_class_get(element, rank);
+        if (!array || array->typeMetadataHandle) {
+            LOG_FAIL("Expected a rank-{} System.Int32 array without a metadata handle", rank);
+            continue;
+        }
+        auto arrayIndex = MetadataCache_GetIndexForTypeDefinition(array);
+        if (arrayIndex != kTypeDefinitionIndexInvalid) {
+            LOG_FAIL("Rank-{} System.Int32 array returned metadata index {}, expected {}", rank, arrayIndex, kTypeDefinitionIndexInvalid);
+        } else {
+            LOG_OK("Rank-{} System.Int32 array has no metadata index", rank);
+        }
+        if (MetadataCache_GetTypeDefinition(array) != nullptr) {
+            LOG_FAIL("Rank-{} System.Int32 array returned a metadata definition", rank);
+        } else {
+            LOG_OK("Rank-{} System.Int32 array has no metadata definition", rank);
+        }
+    }
+}
+
 // Assembly enumeration and presence checks
 TEST(assembly_enumeration) {
     LOG_OK("Starting assembly enumeration test");

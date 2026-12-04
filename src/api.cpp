@@ -502,6 +502,9 @@ TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2C
 }
 
 TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2CppClass const* klass) {
+    if (!klass || !klass->typeMetadataHandle) {
+        return kTypeDefinitionIndexInvalid;
+    }
     CheckS_GlobalMetadata();
     return metadata_row_index(s_GlobalMetadataHeader->typeDefinitions, klass->typeMetadataHandle);
 }
