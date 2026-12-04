@@ -79,6 +79,20 @@ TEST(metadata_record_accessors) {
     } else {
         LOG_OK("List`1 generic parameter T round-tripped");
     }
+
+    auto null_param_index = MetadataCache_GetGenericParameterIndexFromParameter(nullptr);
+    if (null_param_index != kGenericParameterIndexInvalid || MetadataCache_GetGenericParameterFromIndex(null_param_index) != nullptr) {
+        LOG_FAIL("Null generic parameter handle returned index {}, expected {}", null_param_index, kGenericParameterIndexInvalid);
+    } else {
+        LOG_OK("Null generic parameter handle returned invalid index");
+    }
+
+    auto null_type_index = MetadataCache_GetIndexForTypeDefinition(static_cast<Il2CppClass const*>(nullptr));
+    if (null_type_index != kTypeDefinitionIndexInvalid || MetadataCache_GetTypeDefinition(nullptr) != nullptr) {
+        LOG_FAIL("Null class returned metadata index {}, expected {}", null_type_index, kTypeDefinitionIndexInvalid);
+    } else {
+        LOG_OK("Null class returned invalid metadata index");
+    }
 }
 
 TEST(array_class_metadata_lookup) {

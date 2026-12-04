@@ -398,6 +398,9 @@ static char const* metadata_row(Il2CppSectionMetadata const& section, int32_t in
 }
 
 static int32_t metadata_row_index(Il2CppSectionMetadata const& section, void const* row) {
+    if (!row) {
+        return -1;
+    }
     return ((char const*) row - ((char const*) i2c::functions::s_GlobalMetadata + section.offset)) / (section.size / section.count);
 }
 
@@ -510,6 +513,9 @@ TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2C
 }
 
 GenericParameterIndex i2c::functions::MetadataCache_GetGenericParameterIndexFromParameter(Il2CppMetadataGenericParameterHandle handle) {
+    if (!handle) {
+        return kGenericParameterIndexInvalid;
+    }
     CheckS_GlobalMetadata();
     return metadata_row_index(s_GlobalMetadataHeader->genericParameters, handle);
 }
