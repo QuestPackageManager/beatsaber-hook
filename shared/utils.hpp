@@ -2,6 +2,7 @@
 
 #include "config.hpp"
 #include "paper2_scotland2/backtrace.hpp"
+#include "scotland2/loader.hpp"
 
 #include <android/log.h>
 #include <android/log_macros.h>

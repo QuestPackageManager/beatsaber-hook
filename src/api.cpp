@@ -5,6 +5,8 @@
 
 #include "vm/MetadataDeserialization.h"
 
+#include <mutex>
+
 // #include <unistd.h>
 
 #define API_INIT(rt, name, ...) rt(*i2c::functions::name) __VA_ARGS__
@@ -370,25 +372,33 @@ Il2CppDefaults const* i2c::functions::defaults = nullptr;
 bool i2c::functions::initialized = false;
 
 void i2c::functions::CheckS_GlobalMetadata() {
-    if (!s_GlobalMetadataHeader) {
-        s_GlobalMetadata = *CRASH_UNLESS(s_GlobalMetadataPtr);
-        s_GlobalMetadataHeader = *CRASH_UNLESS(s_GlobalMetadataHeaderPtr);
-        s_Il2CppMetadataRegistration = *CRASH_UNLESS(s_Il2CppMetadataRegistrationPtr);
-        i2c::logger.debug("sanity: {:X} (should be 0xFAB11BAF)", s_GlobalMetadataHeader->sanity);
-        i2c::logger.debug("version: {}", s_GlobalMetadataHeader->version);
-        CRASH_UNLESS((uint32_t) s_GlobalMetadataHeader->sanity == 0xFAB11BAF);
-        i2c::logger.debug("typeDefinitionsOffset: {}", s_GlobalMetadataHeader->typeDefinitions.offset);
-        i2c::logger.debug("exportedTypeDefinitionsOffset: {}", s_GlobalMetadataHeader->exportedTypeDefinitions.offset);
-        i2c::logger.debug("nestedTypesOffset: {}", s_GlobalMetadataHeader->nestedTypes.offset);
+    initialize();
+    static std::once_flag once;
+    std::call_once(once, []() {
+        auto const* metadata = *CRASH_UNLESS(s_GlobalMetadataPtr);
+        auto const* header = *CRASH_UNLESS(s_GlobalMetadataHeaderPtr);
+        auto const* registration = *CRASH_UNLESS(s_Il2CppMetadataRegistrationPtr);
+        CRASH_UNLESS(metadata);
+        CRASH_UNLESS(header);
+        CRASH_UNLESS(registration);
+        i2c::logger.debug("sanity: {:X} (should be 0xFAB11BAF)", header->sanity);
+        i2c::logger.debug("version: {}", header->version);
+        CRASH_UNLESS(static_cast<uint32_t>(header->sanity) == 0xFAB11BAF);
+        i2c::logger.debug("typeDefinitionsOffset: {}", header->typeDefinitions.offset);
+        i2c::logger.debug("exportedTypeDefinitionsOffset: {}", header->exportedTypeDefinitions.offset);
+        i2c::logger.debug("nestedTypesOffset: {}", header->nestedTypes.offset);
         // Same index sizes as GlobalMetadata::Initialize
         s_SerializedIndexSizes = {
-            GetIndexSize(s_Il2CppMetadataRegistration->typesCount),
-            GetIndexSize(s_GlobalMetadataHeader->typeDefinitions.count),
-            GetIndexSize(s_GlobalMetadataHeader->genericContainers.count),
-            GetIndexSize(s_GlobalMetadataHeader->parameters.count),
+            GetIndexSize(registration->typesCount),
+            GetIndexSize(header->typeDefinitions.count),
+            GetIndexSize(header->genericContainers.count),
+            GetIndexSize(header->parameters.count),
         };
+        s_GlobalMetadata = metadata;
+        s_Il2CppMetadataRegistration = registration;
+        s_GlobalMetadataHeader = header;
         // TODO: use il2cpp_functions::defaults to define the il2cpp_defaults variable mentioned in il2cpp-class-internals.h
-    }
+    });
 }
 
 // Metadata v39 packs type definitions and generic parameters into rows of section.size / section.count bytes.
@@ -398,6 +408,9 @@ static char const* metadata_row(Il2CppSectionMetadata const& section, int32_t in
 }
 
 static int32_t metadata_row_index(Il2CppSectionMetadata const& section, void const* row) {
+    if (!row) {
+        return -1;
+    }
     return ((char const*) row - ((char const*) i2c::functions::s_GlobalMetadata + section.offset)) / (section.size / section.count);
 }
 
@@ -504,11 +517,17 @@ TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2C
 }
 
 TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2CppClass const* klass) {
+    if (!klass || !klass->typeMetadataHandle) {
+        return kTypeDefinitionIndexInvalid;
+    }
     CheckS_GlobalMetadata();
     return metadata_row_index(s_GlobalMetadataHeader->typeDefinitions, klass->typeMetadataHandle);
 }
 
 GenericParameterIndex i2c::functions::MetadataCache_GetGenericParameterIndexFromParameter(Il2CppMetadataGenericParameterHandle handle) {
+    if (!handle) {
+        return kGenericParameterIndexInvalid;
+    }
     CheckS_GlobalMetadata();
     return metadata_row_index(s_GlobalMetadataHeader->genericParameters, handle);
 }
