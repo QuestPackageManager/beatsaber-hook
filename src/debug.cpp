@@ -2,12 +2,14 @@
 
 #include "alphanum.hpp"
 #include "binary.hpp"
+#include "generics-map.hpp"
 #include "types.hpp"
 #include "utils/HashUtils.h"
 #include "utils/Il2CppHashMap.h"
 #include "utils/StringUtils.h"
 
 #include <map>
+#include <set>
 
 struct NamespaceAndNamePairHash {
     size_t operator()(std::pair<char const*, char const*> const& pair) const {
@@ -206,46 +208,25 @@ void i2c::log_class(Paper::LoggerContext const& logger, Il2CppClass* klass, bool
     indent--;
 }
 
-static std::unordered_map<Il2CppClass*, std::map<std::string, Il2CppGenericClass*, doj::alphanum_less<std::string>>> class_to_generic;
-
-static std::string gen_class_standard_name(Il2CppGenericClass* gen_class) {
-    if (gen_class->cached_class) {
-        return i2c::class_standard_name(gen_class->cached_class);
-    }
-    if (i2c::functions::MetadataCache_GetIndexForTypeDefinition(gen_class->cached_class) != kTypeDefinitionIndexInvalid) {
-        i2c::functions::initialize();
-        auto klass = i2c::functions::GenericClass_GetClass(gen_class);
-        return i2c::class_standard_name(klass);
-    }
-    return "?";
-}
-
-static void build_generics_map() {
-    i2c::functions::initialize();
-    auto metadata_reg = RET_V_UNLESS(i2c::logger, i2c::functions::s_Il2CppMetadataRegistration);
-    i2c::logger.debug("metadata_reg: {}, offset = {:X}", fmt::ptr(metadata_reg), ((uintptr_t) metadata_reg) - i2c::binary::get_real_offset(0));
-
+std::unordered_multimap<Il2CppClass*, Il2CppGenericClass*> i2c::detail::build_generics_map(std::span<Il2CppGenericClass* const> generics) {
+    std::unordered_multimap<Il2CppClass*, Il2CppGenericClass*> class_to_generic;
     int uncached_class_count = 0;
-    for (int i = 0; i < metadata_reg->genericClassesCount; i++) {
-        Il2CppGenericClass* gen_class = metadata_reg->genericClasses[i];
+    for (auto* gen_class : generics) {
         if (!gen_class) {
             continue;
         }
         if (!gen_class->cached_class) {
             uncached_class_count++;
         }
-        std::string gen_class_name = gen_class_standard_name(gen_class);
-
-        auto type_def_class = i2c::functions::GlobalMetadata_GetTypeInfoFromTypeDefinitionIndex(
-            i2c::functions::MetadataCache_GetIndexForTypeDefinition(gen_class->cached_class)
-        );
-        if (type_def_class) {
-            class_to_generic[type_def_class][gen_class_name] = gen_class;
+        if (!gen_class->type) {
+            continue;
+        }
+        if (auto* definition = functions::class_from_il2cpp_type(gen_class->type)) {
+            class_to_generic.emplace(definition, gen_class);
         }
     }
-    i2c::logger.debug(
-        "uncached_class_count: {} ({} proportion of total)", uncached_class_count, uncached_class_count * 1.0 / metadata_reg->genericClassesCount
-    );
+    i2c::logger.debug("Uncached generic classes: {} of {}", uncached_class_count, generics.size());
+    return class_to_generic;
 }
 
 static void
@@ -302,7 +283,10 @@ static void add_type_to_name(Il2CppImage const* img, TypeDefinitionIndex index) 
 
 void i2c::log_classes(Paper::LoggerContext const& logger, ::std::string_view prefix, bool parents) noexcept {
     functions::initialize();
-    build_generics_map();
+    functions::CheckS_GlobalMetadata();
+    auto metadata_reg = RET_V_UNLESS(i2c::logger, functions::s_Il2CppMetadataRegistration);
+    i2c::logger.debug("metadata_reg: {}, offset = {:X}", fmt::ptr(metadata_reg), ((uintptr_t) metadata_reg) - i2c::binary::get_real_offset(0));
+    auto generics = detail::build_generics_map({metadata_reg->genericClasses, static_cast<size_t>(metadata_reg->genericClassesCount)});
 
     // Begin prefix matching
     std::map<std::string, Il2CppClass*, doj::alphanum_less<std::string>> matches;
@@ -360,8 +344,14 @@ void i2c::log_classes(Paper::LoggerContext const& logger, ::std::string_view pre
     for (auto const& pair : matches) {
         log_class(logger, pair.second, parents);
         indent = -1;
-        for (auto const& genPair : class_to_generic[pair.second]) {
-            logger.debug("{}", genPair.first.c_str());
+        std::set<std::string, doj::alphanum_less<std::string>> names;
+        auto [first, last] = generics.equal_range(pair.second);
+        for (auto it = first; it != last; ++it) {
+            auto* cached = it->second->cached_class;
+            names.emplace(cached ? class_standard_name(cached) : "?");
+        }
+        for (auto const& name : names) {
+            logger.debug("{}", name);
         }
         usleep(1000);  // 0.001s
     }
