@@ -428,39 +428,36 @@ static std::vector<Il2CppGenericParameter> const& decoded_generic_parameters() {
 // copies of the highly-inlinable functions
 Il2CppTypeDefinition const* i2c::functions::MetadataCache_GetTypeDefinitionFromIndex(TypeDefinitionIndex index) {
     CheckS_GlobalMetadata();
-    if (index == kTypeDefinitionIndexInvalid) {
+    auto const& typeDefinitions = decoded_type_definitions();
+    if (index < 0 || static_cast<size_t>(index) >= typeDefinitions.size()) {
         return NULL;
     }
-
-    auto const& typeDefinitions = decoded_type_definitions();
-    IL2CPP_ASSERT(index >= 0 && static_cast<size_t>(index) < typeDefinitions.size());
     return typeDefinitions.data() + index;
 }
 
 Il2CppMetadataTypeHandle i2c::functions::MetadataCache_GetTypeHandleFromIndex(TypeDefinitionIndex index) {
     CheckS_GlobalMetadata();
-    if (index == kTypeDefinitionIndexInvalid) {
+    if (index < 0 || index >= s_GlobalMetadataHeader->typeDefinitions.count) {
         return NULL;
     }
-
-    IL2CPP_ASSERT(index >= 0 && index < s_GlobalMetadataHeader->typeDefinitions.count);
     return reinterpret_cast<Il2CppMetadataTypeHandle>(metadata_row(s_GlobalMetadataHeader->typeDefinitions, index));
 }
 
 char const* i2c::functions::MetadataCache_GetStringFromIndex(StringIndex index) {
     CheckS_GlobalMetadata();
-    IL2CPP_ASSERT(index <= s_GlobalMetadataHeader->strings.size);
+    if (index < 0 || index >= s_GlobalMetadataHeader->strings.size) {
+        return NULL;
+    }
     char const* strings = ((char const*) s_GlobalMetadata + s_GlobalMetadataHeader->strings.offset) + index;
     return strings;
 }
 
 Il2CppGenericContainer const* i2c::functions::MetadataCache_GetGenericContainerFromIndex(GenericContainerIndex index) {
     CheckS_GlobalMetadata();
-    if (index == kGenericContainerIndexInvalid) {
+    if (index < 0 ||
+        static_cast<size_t>(index) >= static_cast<size_t>(s_GlobalMetadataHeader->genericContainers.size) / sizeof(Il2CppGenericContainer)) {
         return NULL;
     }
-
-    IL2CPP_ASSERT(index >= 0 && static_cast<uint32_t>(index) <= s_GlobalMetadataHeader->genericContainers.size / sizeof(Il2CppGenericContainer));
     Il2CppGenericContainer const* genericContainers =
         (Il2CppGenericContainer const*) ((char const*) s_GlobalMetadata + s_GlobalMetadataHeader->genericContainers.offset);
     return genericContainers + index;
@@ -468,29 +465,28 @@ Il2CppGenericContainer const* i2c::functions::MetadataCache_GetGenericContainerF
 
 Il2CppGenericParameter const* i2c::functions::MetadataCache_GetGenericParameterFromIndex(GenericParameterIndex index) {
     CheckS_GlobalMetadata();
-    if (index == kGenericParameterIndexInvalid) {
+    auto const& genericParameters = decoded_generic_parameters();
+    if (index < 0 || static_cast<size_t>(index) >= genericParameters.size()) {
         return NULL;
     }
-
-    auto const& genericParameters = decoded_generic_parameters();
-    IL2CPP_ASSERT(index >= 0 && static_cast<size_t>(index) < genericParameters.size());
     return genericParameters.data() + index;
 }
 
 TypeDefinitionIndex i2c::functions::MetadataCache_GetExportedTypeFromIndex(TypeDefinitionIndex index) {
     CheckS_GlobalMetadata();
-    if (index == kTypeDefinitionIndexInvalid) {
+    if (index < 0 ||
+        static_cast<size_t>(index) >= static_cast<size_t>(s_GlobalMetadataHeader->exportedTypeDefinitions.size) / sizeof(TypeDefinitionIndex)) {
         return kTypeDefinitionIndexInvalid;
     }
-
-    IL2CPP_ASSERT(index >= 0 && static_cast<uint32_t>(index) < s_GlobalMetadataHeader->exportedTypeDefinitions.size / sizeof(TypeDefinitionIndex));
     auto exportedTypes = (TypeDefinitionIndex*) ((char const*) s_GlobalMetadata + s_GlobalMetadataHeader->exportedTypeDefinitions.offset);
     return *(exportedTypes + index);
 }
 
 Il2CppClass* i2c::functions::MetadataCache_GetNestedTypeFromIndex(NestedTypeIndex index) {
     CheckS_GlobalMetadata();
-    IL2CPP_ASSERT(index >= 0 && static_cast<uint32_t>(index) <= s_GlobalMetadataHeader->nestedTypes.size / sizeof(TypeDefinitionIndex));
+    if (index < 0 || static_cast<size_t>(index) >= static_cast<size_t>(s_GlobalMetadataHeader->nestedTypes.size) / sizeof(TypeDefinitionIndex)) {
+        return NULL;
+    }
     auto nestedTypeIndices = (TypeDefinitionIndex const*) ((char const*) s_GlobalMetadata + s_GlobalMetadataHeader->nestedTypes.offset);
 
     return i2c::functions::GlobalMetadata_GetTypeInfoFromTypeDefinitionIndex(nestedTypeIndices[index]);
@@ -499,7 +495,9 @@ Il2CppClass* i2c::functions::MetadataCache_GetNestedTypeFromIndex(NestedTypeInde
 TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2CppTypeDefinition const* typeDefinition) {
     CheckS_GlobalMetadata();
     auto const& typeDefinitions = decoded_type_definitions();
-    IL2CPP_ASSERT(typeDefinition >= typeDefinitions.data() && typeDefinition < typeDefinitions.data() + typeDefinitions.size());
+    if (!typeDefinition || typeDefinition < typeDefinitions.data() || typeDefinition >= typeDefinitions.data() + typeDefinitions.size()) {
+        return kTypeDefinitionIndexInvalid;
+    }
     return static_cast<TypeDefinitionIndex>(typeDefinition - typeDefinitions.data());
 }
 

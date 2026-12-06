@@ -175,3 +175,76 @@ TEST(resolve_icall_never_throws) {
         LOG_FAIL("resolve_icall failed to resolve a real icall (may be okay if it was renamed/stripped): {}", real_res.error());
     }
 }
+
+TEST(metadata_index_bounds_checks) {
+    using namespace i2c::functions;
+    initialize();
+    CheckS_GlobalMetadata();
+
+    int32_t const type_count = s_GlobalMetadataHeader->typeDefinitions.count;
+    int32_t const str_size = s_GlobalMetadataHeader->strings.size;
+    int32_t const gc_count = static_cast<int32_t>(static_cast<size_t>(s_GlobalMetadataHeader->genericContainers.size) / sizeof(Il2CppGenericContainer));
+    int32_t const gp_count = s_GlobalMetadataHeader->genericParameters.count;
+    int32_t const exported_count =
+        static_cast<int32_t>(static_cast<size_t>(s_GlobalMetadataHeader->exportedTypeDefinitions.size) / sizeof(TypeDefinitionIndex));
+    int32_t const nested_count =
+        static_cast<int32_t>(static_cast<size_t>(s_GlobalMetadataHeader->nestedTypes.size) / sizeof(TypeDefinitionIndex));
+
+    bool ok = true;
+    for (int32_t bad : {-2, kTypeDefinitionIndexInvalid, type_count, 99999999}) {
+        if (MetadataCache_GetTypeDefinitionFromIndex(bad) != nullptr) {
+            LOG_FAIL("MetadataCache_GetTypeDefinitionFromIndex({}) did not return null", bad);
+            ok = false;
+        }
+        if (MetadataCache_GetTypeHandleFromIndex(bad) != nullptr) {
+            LOG_FAIL("MetadataCache_GetTypeHandleFromIndex({}) did not return null", bad);
+            ok = false;
+        }
+    }
+
+    for (int32_t bad : {-2, -1, str_size, 99999999}) {
+        if (MetadataCache_GetStringFromIndex(bad) != nullptr) {
+            LOG_FAIL("MetadataCache_GetStringFromIndex({}) did not return null", bad);
+            ok = false;
+        }
+    }
+
+    for (int32_t bad : {-2, kGenericContainerIndexInvalid, gc_count, 99999999}) {
+        if (MetadataCache_GetGenericContainerFromIndex(bad) != nullptr) {
+            LOG_FAIL("MetadataCache_GetGenericContainerFromIndex({}) did not return null", bad);
+            ok = false;
+        }
+    }
+
+    for (int32_t bad : {-2, kGenericParameterIndexInvalid, gp_count, 99999999}) {
+        if (MetadataCache_GetGenericParameterFromIndex(bad) != nullptr) {
+            LOG_FAIL("MetadataCache_GetGenericParameterFromIndex({}) did not return null", bad);
+            ok = false;
+        }
+    }
+
+    for (int32_t bad : {-2, kTypeDefinitionIndexInvalid, exported_count, 99999999}) {
+        if (MetadataCache_GetExportedTypeFromIndex(bad) != kTypeDefinitionIndexInvalid) {
+            LOG_FAIL("MetadataCache_GetExportedTypeFromIndex({}) did not return invalid index", bad);
+            ok = false;
+        }
+    }
+
+    for (int32_t bad : {-2, -1, nested_count, 99999999}) {
+        if (MetadataCache_GetNestedTypeFromIndex(bad) != nullptr) {
+            LOG_FAIL("MetadataCache_GetNestedTypeFromIndex({}) did not return null", bad);
+            ok = false;
+        }
+    }
+
+    Il2CppTypeDefinition dummy{};
+    if (MetadataCache_GetIndexForTypeDefinition(static_cast<Il2CppTypeDefinition const*>(nullptr)) != kTypeDefinitionIndexInvalid ||
+        MetadataCache_GetIndexForTypeDefinition(&dummy) != kTypeDefinitionIndexInvalid) {
+        LOG_FAIL("MetadataCache_GetIndexForTypeDefinition accepted out-of-range or null pointer");
+        ok = false;
+    }
+
+    if (ok) {
+        LOG_OK("All metadata index bounds checks returned null/invalid safely");
+    }
+}
