@@ -60,6 +60,9 @@ namespace i2c::strs {
     /// @throws i2c::trace_exception If `convstr` fails (it currently does for unpaired surrogates).
     /// @warning Unpaired surrogates in `str` are undefined behavior (see the warning on `convstr`).
     inline std::string to_string(Il2CppString* str) {
+        if (!str) {
+            return {};
+        }
         std::string val(static_cast<std::size_t>(str->length) * max_utf8_per_utf16, '\0');
         // The buffer is the documented worst case, so this only fails on invalid input (e.g. unpaired surrogates).
         auto const len = convstr(str->chars, val.data(), str->length, static_cast<int>(val.size()));
@@ -70,15 +73,27 @@ namespace i2c::strs {
         return val;
     }
     inline std::u16string to_u16string(Il2CppString* str) {
+        if (!str) {
+            return {};
+        }
         return {str->chars, static_cast<std::size_t>(str->length)};
     }
     inline std::wstring to_wstring(Il2CppString* str) {
+        if (!str) {
+            return {};
+        }
         return {str->chars, str->chars + str->length};
     }
     inline std::u16string_view to_u16string_view(Il2CppString* inst) {
+        if (!inst) {
+            return {};
+        }
         return {inst->chars, inst->chars + inst->length};
     }
     inline std::u16string_view to_u16string_view(Il2CppString const* inst) {
+        if (!inst) {
+            return {};
+        }
         return {inst->chars, inst->chars + inst->length};
     }
 
@@ -96,21 +111,58 @@ namespace i2c::strs {
     Il2CppString* strappend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     Il2CppString* strappend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
+    // The std::string_view comparison overloads below compare element by element, i.e. UTF-8 bytes against UTF-16 code
+    // units, so they only match for ASCII. They are deprecated: convert to UTF-16 first (e.g. with convstr), or compare
+    // through StringW, which does.
+    // TODO: Remove the deprecated std::string_view overloads of strcomp/strless/strstart/strend in the next major version (10.0.0).
+    [[deprecated("Compares UTF-8 bytes against UTF-16 code units, so only ASCII matches. Convert rhs to UTF-16 first (StringW's comparison operators do this).")]]
     bool strcomp(Il2CppString const* lhs, std::string_view const rhs) noexcept;
     bool strcomp(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     bool strcomp(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
+    [[deprecated("Compares UTF-8 bytes against UTF-16 code units, so only ASCII matches. Convert rhs to UTF-16 first (StringW's comparison operators do this).")]]
     bool strless(Il2CppString const* lhs, std::string_view const rhs) noexcept;
     bool strless(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     bool strless(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
+    [[deprecated("Compares UTF-8 bytes against UTF-16 code units, so only ASCII matches. Convert rhs to UTF-16 first (StringW's comparison operators do this).")]]
     bool strstart(Il2CppString const* lhs, std::string_view const rhs) noexcept;
     bool strstart(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     bool strstart(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
+    [[deprecated("Compares UTF-8 bytes against UTF-16 code units, so only ASCII matches. Convert rhs to UTF-16 first (StringW's comparison operators do this).")]]
     bool strend(Il2CppString const* lhs, std::string_view const rhs) noexcept;
     bool strend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     bool strend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
+
+    namespace detail {
+        /// Converts UTF-8 `str` to UTF-16 in a temporary buffer (on the stack when short) and returns `f(converted)`,
+        /// where `converted` is an `i2c::result<std::u16string_view>`: a view of the result (a null view for a null
+        /// `str`), or convstr's error if `str` is not valid UTF-8. The view is only valid during the call.
+        /// Shared by strappend (which throws on error) and StringW's comparisons (which compare as false).
+        template <typename F>
+        decltype(auto) with_utf16(std::string_view const str, F&& f) {
+            // TODO: Remove the deprecated std::string_view overloads of strcomp/strless/strstart/strend . Then this can be removed
+            using converted = i2c::result<std::u16string_view>;
+            if (!str.data()) {
+                return f(converted(std::u16string_view()));
+            }
+            auto run = [&](char16_t* buf) -> decltype(auto) {
+                auto len = convstr(str.data(), buf, static_cast<int>(str.size()));  // str.size() units always fit
+                if (!len) {
+                    return f(converted(std::unexpected(std::move(len.error()))));
+                }
+                return f(converted(std::u16string_view(buf, *len)));
+            };
+            constexpr std::size_t stack_units = 256;
+            if (str.size() <= stack_units) {
+                char16_t buf[stack_units];
+                return run(buf);
+            }
+            std::u16string buf(str.size(), u'\0');
+            return run(buf.data());
+        }
+    }  // namespace detail
 
 #ifdef HAS_CODEGEN
     inline Il2CppString* strappend(std::string_view const lhs, System::String const* rhs) {
@@ -252,7 +304,7 @@ struct StringW {
 
     template <i2c::strs::convertible_to_il2cpp T>
     bool operator==(T const& rhs) const noexcept {
-        return i2c::strs::strcomp(inst, rhs);
+        return compare_as_utf16(rhs, [&](auto const& r) { return i2c::strs::strcomp(inst, r); });
     }
     bool operator==(StringW const& rhs) const noexcept { return this->operator==(rhs.inst); }
 
@@ -271,19 +323,19 @@ struct StringW {
 
     template <i2c::strs::convertible_to_il2cpp T>
     bool operator<(T const& rhs) const noexcept {
-        return i2c::strs::strless(inst, rhs);
+        return compare_as_utf16(rhs, [&](auto const& r) { return i2c::strs::strless(inst, r); });
     }
     bool operator<(StringW const& rhs) const noexcept { return this->operator<(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
     bool starts_with(T const& rhs) const noexcept {
-        return i2c::strs::strstart(inst, rhs);
+        return compare_as_utf16(rhs, [&](auto const& r) { return i2c::strs::strstart(inst, r); });
     }
     bool starts_with(StringW const& rhs) const noexcept { return starts_with(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
     bool ends_with(T const& rhs) const noexcept {
-        return i2c::strs::strend(inst, rhs);
+        return compare_as_utf16(rhs, [&](auto const& r) { return i2c::strs::strend(inst, r); });
     }
     bool ends_with(StringW const& rhs) const noexcept { return ends_with(rhs.inst); }
 
@@ -305,6 +357,18 @@ struct StringW {
     operator std::u16string_view() { return i2c::strs::to_u16string_view(inst); }
 
    private:
+    /// Calls `f(rhs)`, first converting UTF-8 (anything viewable as std::string_view) to UTF-16 so the comparison is
+    /// code unit against code unit. Invalid UTF-8 compares as false.
+    template <typename T, typename F>
+    static bool compare_as_utf16(T const& rhs, F&& f) noexcept {
+        // TODO: Remove the deprecated std::string_view overloads of strcomp/strless/strstart/strend . Then this can be removed
+        if constexpr (std::is_constructible_v<std::string_view, T const&> && !std::is_constructible_v<std::u16string_view, T const&>) {
+            return i2c::strs::detail::with_utf16(std::string_view(rhs), [&](i2c::result<std::u16string_view> const& rhs16) { return rhs16 && f(*rhs16); });
+        } else {
+            return f(rhs);
+        }
+    }
+
     Il2CppString* inst;
 };
 

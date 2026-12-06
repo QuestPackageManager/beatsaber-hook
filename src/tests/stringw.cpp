@@ -8,6 +8,13 @@ static_assert(i2c::type_check::ptr_ref_type<Il2CppString*>);
 static_assert(i2c::type_check::full_class<StringW>);
 static_assert(i2c::type_check::wrapper_ref_type<StringW>);
 
+// convstr reports errors as results; appending UTF-16 / il2cpp strings can't fail; appending UTF-8 can throw.
+static_assert(noexcept(std::declval<StringW>() + std::declval<StringW>()));
+static_assert(noexcept(std::declval<StringW>() + std::u16string_view()));
+static_assert(!noexcept(std::declval<StringW>() + std::string_view()));
+static_assert(noexcept(i2c::strs::convstr(static_cast<char16_t const*>(nullptr), static_cast<char*>(nullptr), 0, 0)));
+static_assert(noexcept(i2c::strs::convstr(static_cast<char const*>(nullptr), static_cast<char16_t*>(nullptr), 0, 0)));
+
 TEST(stringw) {
     LOG_OK("Starting StringW tests");
 
@@ -141,6 +148,7 @@ TEST(stringw_utf_conversion) {
 
     // A view with null data() is a null string: null + null is null, null + string is a copy of the string.
     {
+        check(i2c::strs::to_u16string_view(static_cast<Il2CppString const*>(nullptr)).data() == nullptr, "to_u16string_view(null) is a null view");
         StringW null_w(nullptr);
         check(!(null_w + std::string_view()), "null + null UTF-8 view is null");
         check(!(null_w + std::u16string_view()), "null + null UTF-16 view is null");
@@ -167,7 +175,8 @@ TEST(stringw_utf_conversion) {
     }
 
     // Unpaired surrogates are UB (see convstr's warning), so only check that nothing crashes and any output stays
-    // within the documented bound. (convstr itself is noexcept; see the static_asserts below.) A valid pair on its own still converts.
+    // within the documented bound. (convstr itself is noexcept; see the static_asserts at the top.) A valid pair on its
+    // own still converts.
     {
         char16_t const lone[] = {u'a', 0xD800, u'b', 0xDC00, u'c', 0xD800};
         // to_string may throw for them (it currently does); otherwise the output must stay within the bound.
@@ -179,13 +188,6 @@ TEST(stringw_utf_conversion) {
         char16_t const pair[] = {0xD83D, 0xDE00};
         check(static_cast<std::string>(StringW(std::u16string_view(pair, 2))) == "\xF0\x9F\x98\x80", "valid surrogate pair converts");
     }
-
-    // convstr reports errors as results; appending UTF-16 / il2cpp strings can't fail; appending UTF-8 can throw.
-    static_assert(noexcept(std::declval<StringW>() + std::declval<StringW>()));
-    static_assert(noexcept(std::declval<StringW>() + std::u16string_view()));
-    static_assert(!noexcept(std::declval<StringW>() + std::string_view()));
-    static_assert(noexcept(i2c::strs::convstr(static_cast<char16_t const*>(nullptr), static_cast<char*>(nullptr), 0, 0)));
-    static_assert(noexcept(i2c::strs::convstr(static_cast<char const*>(nullptr), static_cast<char16_t*>(nullptr), 0, 0)));
 
     // A buffer below the worst case (isz units / isz * 3 bytes) is rejected up front, even if the text would fit,
     // and nothing is written.
@@ -216,5 +218,63 @@ TEST(stringw_utf_conversion) {
 
     if (ok) {
         LOG_OK("stringw_utf_conversion passed");
+    }
+}
+
+// Edge cases for strcomp / strless / strstart / strend (rewritten on std::equal / std::lexicographical_compare).
+TEST(stringw_comparisons) {
+    bool ok = true;
+    auto check = [&](bool cond, std::string_view what) {
+        if (!cond) {
+            ok = false;
+            LOG_FAIL("stringw_comparisons: {}", what);
+        }
+    };
+    using namespace i2c::strs;
+    using sv = std::u16string_view;
+
+    StringW abc("abc");
+    StringW empty("");
+    Il2CppString const* null_str = nullptr;
+
+    check(strcomp(abc, sv(u"abc")) && !strcomp(abc, sv(u"ab")) && !strcomp(abc, sv(u"abcd")), "strcomp lengths");
+    check(strcomp(null_str, null_str) && !strcomp(abc, null_str) && !strcomp(null_str, sv(u"")), "strcomp null");
+    check(strcomp(empty, sv(u"")), "strcomp empty");
+
+    check(strless(abc, sv(u"abd")) && !strless(abc, sv(u"abb")), "strless first difference");
+    check(strless(abc, sv(u"abcd")) && !strless(abc, sv(u"ab")) && !strless(abc, sv(u"abc")), "strless prefix");
+    check(strless(null_str, sv(u"")) && !strless(abc, null_str), "strless null");
+
+    check(strstart(abc, sv(u"")) && strstart(abc, sv(u"ab")) && strstart(abc, sv(u"abc")), "strstart match");
+    check(!strstart(abc, sv(u"abcd")) && !strstart(abc, sv(u"b")) && !strstart(null_str, sv(u"")), "strstart mismatch");
+
+    // strend used to compute rhs.data() - 1; empty and full-length suffixes exercise both ends.
+    check(strend(abc, sv(u"")) && strend(abc, sv(u"bc")) && strend(abc, sv(u"abc")), "strend match");
+    check(!strend(abc, sv(u"xabc")) && !strend(abc, sv(u"b")) && !strend(null_str, sv(u"")), "strend mismatch");
+    check(strend(empty, sv(u"")) && !strend(abc, null_str), "strend empty / null");
+
+    // StringW converts UTF-8 operands to UTF-16 before comparing, so non-ASCII text matches.
+    StringW accented("h\xC3\xA9llo \xF0\x9F\x98\x80");  // "héllo 😀"
+    check(accented == "h\xC3\xA9llo \xF0\x9F\x98\x80", "StringW == non-ASCII UTF-8");
+    check(accented == std::string("h\xC3\xA9llo \xF0\x9F\x98\x80"), "StringW == non-ASCII std::string");
+    check(accented.starts_with("h\xC3\xA9") && accented.ends_with("\xF0\x9F\x98\x80"), "StringW starts/ends_with non-ASCII");
+    check(StringW("\xC3\xA9") < "\xC3\xAA" && !(StringW("\xC3\xAA") < "\xC3\xA9"), "StringW < non-ASCII");
+    // Invalid UTF-8 never compares equal / less / prefix / suffix.
+    check(!(abc == "\xFF") && !(abc < "\xFF") && !abc.starts_with("\xFF") && !abc.ends_with("\xFF"), "invalid UTF-8 compares false");
+    // Long operands take detail::with_utf16's heap path.
+    std::string long_utf8;
+    for (int i = 0; i < 300; i++) long_utf8 += "\xC3\xA9";
+    check(StringW(long_utf8) == long_utf8, "StringW == long non-ASCII UTF-8");
+
+    // The deprecated std::string_view overloads still work for ASCII while they exist.
+    // TODO: Delete this block together with the deprecated overloads (next major version, 10.0.0).
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    check(strcomp(abc, std::string_view("abc")) && strless(abc, std::string_view("abd")), "deprecated strcomp / strless (ASCII)");
+    check(strstart(abc, std::string_view("ab")) && strend(abc, std::string_view("bc")), "deprecated strstart / strend (ASCII)");
+#pragma clang diagnostic pop
+
+    if (ok) {
+        LOG_OK("stringw_comparisons passed");
     }
 }
