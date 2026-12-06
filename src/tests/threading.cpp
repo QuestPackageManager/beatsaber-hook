@@ -110,3 +110,73 @@ TEST(async_thread_id) {
     });
     LOG_OK("Thread ID in il2cpp_async: {}", future.get());
 }
+
+TEST(async_deferred_preserves_attachment) {
+    LOG_OK("Starting il2cpp_async deferred attachment preservation test");
+
+    if (!i2c::threading::is_thread_attached()) {
+        LOG_FAIL("Main thread should report as attached to il2cpp");
+    }
+
+    // Already-attached thread: deferred async must not detach the caller.
+    bool attached_before = false;
+    bool attached_inside = false;
+    bool attached_after = false;
+    bool same_thread_ptr = false;
+    int deferred_val = 0;
+
+    il2cpp_thread attached_worker([&]() {
+        attached_before = i2c::threading::is_thread_attached();
+        auto* thread_before = i2c::functions::thread_current();
+        auto fut = il2cpp_async(std::launch::deferred, [&]() {
+            attached_inside = i2c::threading::is_thread_attached();
+            return 1337;
+        });
+        deferred_val = fut.get();
+        attached_after = i2c::threading::is_thread_attached();
+        same_thread_ptr = (thread_before != nullptr && i2c::functions::thread_current() == thread_before);
+    });
+    attached_worker.join();
+
+    if (attached_before && attached_inside && attached_after && same_thread_ptr && deferred_val == 1337) {
+        LOG_OK("Deferred il2cpp_async on attached thread preserved attachment");
+    } else {
+        LOG_FAIL(
+            "Deferred il2cpp_async on attached thread failed (before={}, inside={}, after={}, same_ptr={}, val={})",
+            attached_before,
+            attached_inside,
+            attached_after,
+            same_thread_ptr,
+            deferred_val
+        );
+    }
+
+    // Unattached native thread: deferred async must attach for the call and detach afterwards.
+    bool raw_before = true;
+    bool raw_inside = false;
+    bool raw_after = true;
+    int raw_val = 0;
+
+    std::thread raw_worker([&]() {
+        raw_before = i2c::threading::is_thread_attached();
+        auto fut = il2cpp_async(std::launch::deferred, [&]() {
+            raw_inside = i2c::threading::is_thread_attached();
+            return 7331;
+        });
+        raw_val = fut.get();
+        raw_after = i2c::threading::is_thread_attached();
+    });
+    raw_worker.join();
+
+    if (!raw_before && raw_inside && !raw_after && raw_val == 7331) {
+        LOG_OK("Deferred il2cpp_async on unattached thread attached and detached cleanly");
+    } else {
+        LOG_FAIL(
+            "Deferred il2cpp_async on unattached thread failed (before={}, inside={}, after={}, val={})",
+            raw_before,
+            raw_inside,
+            raw_after,
+            raw_val
+        );
+    }
+}

@@ -12,26 +12,12 @@ namespace i2c::threading {
         return gettid();
     }
 
-    // TODO: Custom reimplementation (Removed in Unity 2023)
-    // ref https://github.com/vfsfitvnm/frida-il2cpp-bridge/issues/618#issuecomment-2835645754
-#if defined(UNITY_2019) || defined(UNITY_2021)
     /// @brief gets whether the current thread is attached to il2cpp
     /// @return true for attached, false for not attached
     static inline bool is_thread_attached() {
         functions::initialize();
-        auto curr_thread = functions::thread_current();
-        // if there is no current thread might as well just return false since we didn't get a thread
-        if (!curr_thread) {
-            return false;
-        }
-
-        size_t thread_count = 0;
-        auto threads_begin = functions::thread_get_all_attached_threads(&thread_count);
-        auto threads_end = threads_begin + thread_count;
-
-        return std::find(threads_begin, threads_end, curr_thread) != threads_end;
+        return functions::thread_current() != nullptr;
     }
-#endif
 
     static inline Il2CppThread* attach_thread() {
         logger.info("Attaching thread {}", current_thread_id());
@@ -67,15 +53,11 @@ namespace i2c::threading {
     template <typename F, typename... TArgs>
     requires(std::is_invocable_v<F, TArgs...>)
     static inline std::invoke_result_t<F, TArgs...> il2cpp_async_internal(F&& func, TArgs&&... args) {
-#if defined(UNITY_2019) || defined(UNITY_2021)
         if (is_thread_attached()) {
             return std::invoke(std::forward<F>(func), std::forward<TArgs>(args)...);
         } else {
             return attached_invoke(std::forward<F>(func), std::forward<TArgs>(args)...);
         }
-#else
-        return attached_invoke(std::forward<F>(func), std::forward<TArgs>(args)...);
-#endif
     }
 }
 struct il2cpp_thread : public std::thread {
