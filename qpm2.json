@@ -52,7 +52,9 @@
     "flamingo": {
       "versionRange": "^1.2.1",
       "qmod": "required"
-    },
+    }
+  },
+  "devDependencies": {
     "capstone": {
       "versionRange": "^5.0.10",
       "qmod": "none"
