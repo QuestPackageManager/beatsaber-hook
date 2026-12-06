@@ -251,13 +251,67 @@ static Il2CppGenericContainer const* get_generic_container(MethodInfo const* met
     }
 }
 
+static Il2CppClass const* resolve_method_generic_class(
+    Il2CppType const* param_type,
+    Il2CppGenericContainer const* container,
+    i2c::view<Il2CppClass const*> gen_types,
+    size_t param_idx
+) {
+    if (!param_type || !container || gen_types.empty()) {
+        return nullptr;
+    }
+    switch (param_type->type) {
+        case IL2CPP_TYPE_MVAR: {
+            auto gen_idx = i2c::functions::MetadataCache_GetGenericParameterIndexFromParameter(param_type->data.genericParameterHandle) -
+                           container->genericParameterStart;
+            if (gen_idx < 0) {
+                i2c::logger.warn("Extracted invalid gen_idx {} from parameter {}", gen_idx, param_idx);
+                return nullptr;
+            }
+            if (static_cast<size_t>(gen_idx) >= gen_types.size()) {
+                i2c::logger.warn(
+                    "ParameterMatch was not supplied enough gen_types to determine type of parameter {} "
+                    "(had {}, needed {})!",
+                    param_idx,
+                    gen_types.size(),
+                    gen_idx
+                );
+                return nullptr;
+            }
+            return gen_types[gen_idx];
+        }
+        case IL2CPP_TYPE_SZARRAY: {
+            if (auto elem_klass = resolve_method_generic_class(param_type->data.type, container, gen_types, param_idx)) {
+                return i2c::functions::array_class_get(const_cast<Il2CppClass*>(elem_klass), 1);
+            }
+            return nullptr;
+        }
+        case IL2CPP_TYPE_ARRAY: {
+            if (param_type->data.array) {
+                if (auto elem_klass = resolve_method_generic_class(param_type->data.array->etype, container, gen_types, param_idx)) {
+                    return i2c::functions::array_class_get(const_cast<Il2CppClass*>(elem_klass), param_type->data.array->rank);
+                }
+            }
+            return nullptr;
+        }
+        case IL2CPP_TYPE_PTR: {
+            if (auto elem_klass = resolve_method_generic_class(param_type->data.type, container, gen_types, param_idx)) {
+                return i2c::functions::Class_GetPtrClass(const_cast<Il2CppClass*>(elem_klass));
+            }
+            return nullptr;
+        }
+        default:
+            return nullptr;
+    }
+}
+
 i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass const*> gen_types, i2c::view<Il2CppType const*> arg_types) {
     if (method->parameters_count != arg_types.size()) {
         // logger.warn("Potential method match had wrong number of parameters {} (expected {})", method->parameters_count, arg_types.size());
         return match::none;
     }
 
-    Il2CppGenericContainer const* container;
+    Il2CppGenericContainer const* container = nullptr;
     int32_t gen_count = 0;
     if (method->is_generic) {
         container = get_generic_container(method);
@@ -269,6 +323,11 @@ i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass cons
         // logger.warn("is generic {} is inflated {}", method->is_generic, method->is_inflated);
         return match::none;
     }
+    for (auto const* gen : gen_types) {
+        if (!gen) {
+            return match::none;
+        }
+    }
     functions::initialize();
     bool identical = true;
     // TODO: supply boolStrictMatch and use type_equals instead of is_convertible_from if supplied?
@@ -279,30 +338,12 @@ i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass cons
             log_method(logger, method);
             continue;
         }
-        if (param_type->type == IL2CPP_TYPE_MVAR) {
-            if (gen_count == 0) {
-                logger.warn("No generic args to extract paramIdx {}", i);
-                continue;
-            }
-            auto gen_idx = functions::MetadataCache_GetGenericParameterIndexFromParameter(param_type->data.genericParameterHandle) -
-                           container->genericParameterStart;
-            if (gen_idx < 0) {
-                logger.warn("Extracted invalid gen_idx {} from parameter {}", gen_idx, i);
-                continue;
-            }
-            if (gen_idx >= gen_count) {
-                logger.warn(
-                    "ParameterMatch was not supplied enough gen_types to determine type of parameter {} "
-                    "(had {}, needed {})!",
-                    i,
-                    gen_count,
-                    gen_idx
-                );
-                continue;
-            }
-
-            auto klass = gen_types[gen_idx];
-            param_type = (param_type->byref) ? &klass->this_arg : &klass->byval_arg;
+        if (gen_count == 0 && param_type->type == IL2CPP_TYPE_MVAR) {
+            logger.warn("No generic args to extract paramIdx {}", i);
+            continue;
+        }
+        if (auto resolved_klass = resolve_method_generic_class(param_type, container, gen_types, i)) {
+            param_type = (param_type->byref) ? &resolved_klass->this_arg : &resolved_klass->byval_arg;
         }
         // parameters are identical if every param matches exactly!
         identical &= functions::type_equals(param_type, arg_types[i]);
