@@ -111,6 +111,7 @@ TEST(async_thread_id) {
     LOG_OK("Thread ID in il2cpp_async: {}", future.get());
 }
 
+// Ensure deferred il2cpp_async preserves attachment on already-attached threads and attaches/detaches unattached native threads cleanly.
 TEST(async_deferred_preserves_attachment) {
     LOG_OK("Starting il2cpp_async deferred attachment preservation test");
 

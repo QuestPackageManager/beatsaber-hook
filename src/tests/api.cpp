@@ -6,6 +6,7 @@
 #include <thread>
 #include <vector>
 
+// Ensure concurrent CheckS_GlobalMetadata calls initialize global metadata safely without data races or invalid decoded records.
 TEST(global_metadata_concurrent_init) {
     using namespace i2c::functions;
     initialize();
@@ -134,6 +135,7 @@ TEST(metadata_record_accessors) {
         LOG_OK("List`1 generic parameter T round-tripped");
     }
 
+    // Ensure null metadata handles and null classes return invalid indices and null records.
     auto null_param_index = MetadataCache_GetGenericParameterIndexFromParameter(nullptr);
     if (null_param_index != kGenericParameterIndexInvalid || MetadataCache_GetGenericParameterFromIndex(null_param_index) != nullptr) {
         LOG_FAIL("Null generic parameter handle returned index {}, expected {}", null_param_index, kGenericParameterIndexInvalid);
@@ -149,6 +151,7 @@ TEST(metadata_record_accessors) {
     }
 }
 
+// Ensure synthesized array classes (which have no typeMetadataHandle) return an invalid index and null definition.
 TEST(array_class_metadata_lookup) {
     using namespace i2c::functions;
     initialize();
@@ -185,6 +188,7 @@ TEST(array_class_metadata_lookup) {
     }
 }
 
+// Verify that xref-resolved Class_GetPtrClass and GenericClass_CreateClass/GetClass produce valid runtime classes.
 TEST(class_ptr_and_generic_create_xrefs) {
     using namespace i2c::functions;
     initialize();
