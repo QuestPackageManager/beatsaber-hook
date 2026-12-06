@@ -214,6 +214,12 @@ TEST(missing_method) {
 }
 
 TEST(boxed_value_type_invoke_and_fields) {
+    struct IncompleteForwardType;
+    static_assert(!i2c::detail::boxed_object_ptr<IncompleteForwardType*>);
+    static_assert(!i2c::detail::boxed_object_ptr<void*>);
+    static_assert(!i2c::detail::boxed_object_ptr<int*>);
+    static_assert(i2c::detail::boxed_object_ptr<Il2CppObject*>);
+
     LOG_OK("Starting boxed value type invoke and field tests");
     i2c::functions::initialize();
 

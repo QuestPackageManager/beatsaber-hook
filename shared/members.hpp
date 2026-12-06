@@ -10,15 +10,19 @@ namespace i2c {
     // while still allowing for the elegant construction of find_class_info with multiple parameters (namepace + name)
     namespace detail {
         template <typename T>
-        constexpr bool is_boxed_object_ptr_v =
-            std::is_pointer_v<T> && std::is_base_of_v<Il2CppObject, std::remove_cv_t<std::remove_pointer_t<T>>>;
+        concept boxed_object_ptr =
+            std::is_pointer_v<T> &&
+            requires { sizeof(std::remove_pointer_t<T>); } &&
+            std::is_base_of_v<Il2CppObject, std::remove_cv_t<std::remove_pointer_t<T>>>;
 
         template <typename T>
         void* to_unboxed_value(T& value, Il2CppClass const* target_class) noexcept {
             void* ptr = to_object<false>(value);
-            if constexpr (is_boxed_object_ptr_v<std::remove_cvref_t<T>>) {
-                if (ptr && target_class && functions::class_is_valuetype(target_class)) {
-                    return functions::object_unbox(static_cast<Il2CppObject*>(ptr));
+            if constexpr (boxed_object_ptr<std::remove_cvref_t<T>>) {
+                auto* obj = static_cast<Il2CppObject*>(ptr);
+                if (obj && obj->klass && target_class && functions::class_is_valuetype(obj->klass) &&
+                    functions::class_is_valuetype(target_class)) {
+                    return functions::object_unbox(obj);
                 }
             }
             return ptr;
@@ -27,11 +31,12 @@ namespace i2c {
         template <typename T>
         void* to_unboxed_value(T& value, Il2CppType const* target_type) noexcept {
             void* ptr = to_object<false>(value);
-            if constexpr (is_boxed_object_ptr_v<std::remove_cvref_t<T>>) {
-                if (ptr && target_type) {
+            if constexpr (boxed_object_ptr<std::remove_cvref_t<T>>) {
+                auto* obj = static_cast<Il2CppObject*>(ptr);
+                if (obj && obj->klass && target_type && functions::class_is_valuetype(obj->klass)) {
                     if (auto target_class = functions::class_from_il2cpp_type(target_type);
                         target_class && functions::class_is_valuetype(target_class)) {
-                        return functions::object_unbox(static_cast<Il2CppObject*>(ptr));
+                        return functions::object_unbox(obj);
                     }
                 }
             }
