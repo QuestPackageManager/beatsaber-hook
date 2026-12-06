@@ -1,110 +1,57 @@
 #include "stringw.hpp"
 
 #include "members.hpp"
-
 #include "paper2_scotland2/string_convert.hpp"
 
-template <typename Facet>
-struct deletable_facet : Facet {
-    template <typename... TArgs>
-    deletable_facet(TArgs&&... args) : Facet(std::forward<TArgs>(args)...) {}
-    ~deletable_facet() {}
-};
-
-// Note that char is actually required here over char8_t-- this is due to NDK not having a char8_t specialization for this yet.
-deletable_facet<std::codecvt<char16_t, char8_t, std::mbstate_t>> conv;
-
-template <typename T>
-concept is_specialized = std::is_same_v<char16_t, typename T::intern_type>;
-static_assert(is_specialized<std::codecvt<char16_t, char8_t, std::mbstate_t>>);
-
+// UTF conversion through utfcpp's checked bulk converters. They report malformed input by throwing utf8::exception;
+// that is caught here and returned as an i2c::result error, so no exception ever leaves this library (utfcpp's
+// header-only exception types can't be caught by type across .so boundaries under scotland2).
 namespace {
-    /// Output iterator over a fixed buffer: counts every write but only stores those that fit in `cap`, so utfcpp's
-    /// (unbounded) converters can never overrun `outp`; the caller compares the count to `cap` to detect a too-small
-    /// buffer. With `cap == 0` it only counts.
-    template <typename T>
-    struct bounded_out {
-        using iterator_category = std::output_iterator_tag;
-        using value_type = void;
-        using difference_type = std::ptrdiff_t;
-        using pointer = void;
-        using reference = void;
-
-        T* outp;
-        std::size_t cap;
-        std::size_t count = 0;
-
-        bounded_out& operator*() noexcept { return *this; }
-        bounded_out& operator++() noexcept { ++count; return *this; }
-        bounded_out operator++(int) noexcept { auto prev = *this; ++count; return prev; }
-        template <typename V>
-        bounded_out& operator=(V v) noexcept {
-            if (count < cap) {
-                outp[count] = static_cast<T>(v);
-            }
-            return *this;
+    /// Shared body of both convstr directions. The bulk converters write through a raw pointer with no bound, so the
+    /// buffer must cover `worst_case` (the documented output bound for this input) before converting; then it cannot
+    /// overflow. A utfcpp exception for malformed input is mapped to an error.
+    template <typename T, typename It, typename F>
+    i2c::result<std::size_t> convert_checked(F convert, It first, It last, T* outp, int osz, std::size_t worst_case, char const* unit) noexcept {
+        // bound check first, so the buffer is guaranteed to be large enough for the conversion itself (the bulk converters write through a raw
+        // pointer with no bound check).
+        if (!outp || osz < 0 || static_cast<std::size_t>(osz) < worst_case) {
+            return std::unexpected(fmt::format("Output buffer too small: must hold at least {} {}, has {}", worst_case, unit, osz));
         }
-    };
-
-    /// UTF-8 -> UTF-16 through utfcpp's checked converter, which validates while converting (one pass) and throws a
-    /// utf8::exception on malformed input. Returns the full converted length, which may exceed `cap`.
-    /// Valid UTF-8 never needs more than one UTF-16 unit per byte.
-    std::size_t utf8_to_16(char const* inp, std::size_t isz, char16_t* outp, std::size_t cap) {
-        bounded_out<char16_t> out{outp, cap};
-        out = utf8::utf8to16(inp, inp + isz, out);
-        return out.count;
-    }
-
-    /// UTF-16 -> UTF-8 through utfcpp's checked converter, which throws a utf8::invalid_utf16 on lone surrogates.
-    /// Returns the full converted length, which may exceed `cap`.
-    std::size_t utf16_to_8(char16_t const* inp, std::size_t isz, char* outp, std::size_t cap) {
-        bounded_out<char> out{outp, cap};
-        out = utf8::utf16to8(inp, inp + isz, out);
-        return out.count;
+        try {
+            return static_cast<std::size_t>(convert(first, last, outp) - outp);
+        } catch (utf8::exception const& e) {
+            return std::unexpected(fmt::format("Invalid input: {}", e.what()));
+        }
     }
 }  // namespace
 
-std::size_t i2c::strs::convstr(char const* inp, char16_t* outp, int isz, int osz) {
+i2c::result<std::size_t> i2c::strs::convstr(char const* inp, char16_t* outp, int isz, int osz) noexcept {
     if (!inp || isz <= 0) {
         return 0;
     }
-    auto const cap = outp && osz > 0 ? static_cast<std::size_t>(osz) : 0;
-    auto const needed = utf8_to_16(inp, static_cast<std::size_t>(isz), outp, cap);
-    if (needed > cap) {
-        throw i2c::trace_exception(fmt::format("UTF-16 output buffer too small: needs {} code units, has {}", needed, cap));
-    }
-    return needed;
+    // Valid UTF-8 never needs more than one UTF-16 unit per byte.
+    auto const n = static_cast<std::size_t>(isz);
+    auto convert = [](auto first, auto last, auto out) {
+        return utf8::utf8to16(first, last, out);
+    };
+    return convert_checked(convert, inp, inp + n, outp, osz, n, "UTF-16 code units");
 }
 
-std::size_t i2c::strs::convstr(char const* inp, char16_t* outp, int sz) {
-    // At most one UTF-16 unit per valid UTF-8 byte, so osz == sz always fits; only malformed input throws.
+i2c::result<std::size_t> i2c::strs::convstr(char const* inp, char16_t* outp, int sz) noexcept {
+    // osz == sz always fits, so this only fails on malformed input.
     return convstr(inp, outp, sz, sz);
 }
 
-std::size_t i2c::strs::convstr(char16_t const* inp, char* outp, int isz, int osz) {
+i2c::result<std::size_t> i2c::strs::convstr(char16_t const* inp, char* outp, int isz, int osz) noexcept {
     if (!inp || isz <= 0) {
         return 0;
     }
-    auto const cap = outp && osz > 0 ? static_cast<std::size_t>(osz) : 0;
-    auto const needed = utf16_to_8(inp, static_cast<std::size_t>(isz), outp, cap);
-    if (needed > cap) {
-        throw i2c::trace_exception(fmt::format("UTF-8 output buffer too small: needs {} bytes, has {}", needed, cap));
-    }
-    return needed;
-}
-
-std::size_t i2c::strs::utf16_length(std::string_view str) {
-    if (!str.data()) {
-        return 0;
-    }
-    return utf8_to_16(str.data(), str.size(), nullptr, 0);
-}
-
-std::size_t i2c::strs::utf8_length(std::u16string_view str) {
-    if (!str.data()) {
-        return 0;
-    }
-    return utf16_to_8(str.data(), str.size(), nullptr, 0);
+    // A BMP character is 3 bytes; a surrogate pair is 4 bytes for 2 units.
+    auto const n = static_cast<std::size_t>(isz);
+    auto convert = [](auto first, auto last, auto out) {
+        return utf8::utf16to8(first, last, out);
+    };
+    return convert_checked(convert, inp, inp + n, outp, osz, n * max_utf8_per_utf16, "bytes");
 }
 
 Il2CppString* i2c::strs::alloc_str(std::string_view str) {
@@ -127,21 +74,41 @@ static Il2CppString* create_string(int length) {
     return i2c::run_method<Il2CppString*>(i2c::class_of<Il2CppString*>(), "CreateString", Il2CppChar('\0'), length);
 }
 
-Il2CppString* i2c::strs::strappend(std::string_view const lhs, Il2CppString const* rhs) {
-    if (rhs) {
-        // UTF-8 bytes != UTF-16 units for non-ASCII input, so size by the converted length.
-        int lhs_length = static_cast<int>(utf16_length(lhs));
-        int full_length = rhs->length + lhs_length;
-        auto result = create_string(full_length);
-        convstr(lhs.data(), result->chars, static_cast<int>(lhs.size()), lhs_length);
-        auto past_first_string = result->chars + lhs_length;
-        memcpy(past_first_string, rhs->chars, rhs->length * sizeof(Il2CppChar));
-        return result;
-    } else {
-        return alloc_str(lhs);
+/// Converts `str` to UTF-16 in a temporary buffer (on the stack when short) and returns `f(view of the result)`.
+/// One conversion pass; `str.size()` units always fit, so the exact length comes from the conversion itself.
+/// @throws i2c::trace_exception If `str` is not valid UTF-8.
+template <typename F>
+static Il2CppString* with_utf16(std::string_view const str, F&& f) {
+    constexpr std::size_t stack_units = 256;
+    auto convert = [&](char16_t* buf) {
+        auto const len = i2c::strs::convstr(str.data(), buf, static_cast<int>(str.size()));
+        if (!len) {
+            throw i2c::trace_exception(len.error());
+        }
+        return f(std::u16string_view(buf, *len));
+    };
+    if (str.size() <= stack_units) {
+        char16_t buf[stack_units];
+        return convert(buf);
     }
+    std::u16string buf(str.size(), u'\0');
+    return convert(buf.data());
+}
+
+// A view with null data() is a null string, like a null Il2CppString*: these all defer to the
+// (Il2CppString*, Il2CppString*) overload for it, so null + null is null and null + string is a copy of the string.
+// Otherwise both UTF-8 overloads convert with convstr even when the other side is null (the UTF-16 overloads then handle
+// the null), so malformed UTF-8 throws consistently instead of depending on whether the other operand was null.
+Il2CppString* i2c::strs::strappend(std::string_view const lhs, Il2CppString const* rhs) {
+    if (!lhs.data()) {
+        return strappend(static_cast<Il2CppString const*>(nullptr), rhs);
+    }
+    return with_utf16(lhs, [&](std::u16string_view lhs16) { return strappend(lhs16, rhs); });
 }
 Il2CppString* i2c::strs::strappend(std::u16string_view const lhs, Il2CppString const* rhs) noexcept {
+    if (!lhs.data()) {
+        return strappend(static_cast<Il2CppString const*>(nullptr), rhs);
+    }
     if (rhs) {
         int full_length = rhs->length + lhs.size();
         auto result = create_string(full_length);
@@ -155,20 +122,15 @@ Il2CppString* i2c::strs::strappend(std::u16string_view const lhs, Il2CppString c
     }
 }
 Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, std::string_view const rhs) {
-    if (lhs) {
-        // UTF-8 bytes != UTF-16 units for non-ASCII input, so size by the converted length.
-        int rhs_length = static_cast<int>(utf16_length(rhs));
-        int full_length = lhs->length + rhs_length;
-        auto result = create_string(full_length);
-        memcpy(result->chars, lhs->chars, lhs->length * sizeof(Il2CppChar));
-        auto past_first_string = result->chars + lhs->length;
-        convstr(rhs.data(), past_first_string, static_cast<int>(rhs.size()), rhs_length);
-        return result;
-    } else {
-        return alloc_str(rhs);
+    if (!rhs.data()) {
+        return strappend(lhs, static_cast<Il2CppString const*>(nullptr));
     }
+    return with_utf16(rhs, [&](std::u16string_view rhs16) { return strappend(lhs, rhs16); });
 }
 Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
+    if (!rhs.data()) {
+        return strappend(lhs, static_cast<Il2CppString const*>(nullptr));
+    }
     if (lhs) {
         int full_length = lhs->length + rhs.size();
         auto result = create_string(full_length);

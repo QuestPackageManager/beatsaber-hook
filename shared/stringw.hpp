@@ -27,53 +27,46 @@ namespace i2c::strs {
     /// A buffer of `isz * max_utf8_per_utf16` bytes is always large enough for `convstr(char16_t const*, ...)`.
     inline constexpr std::size_t max_utf8_per_utf16 = 3;
 
-    /// @brief Converts UTF-8 to UTF-16 (via utfcpp's checked `utf8::utf8to16`) into a caller-provided buffer.
+    /// @brief Converts UTF-8 to UTF-16 (via utfcpp) into a caller-provided buffer.
     /// @param inp The UTF-8 input. Need not be null terminated. May be null only if `isz` is 0.
-    /// @param outp The output buffer. Nothing is written past `outp + osz`.
+    /// @param outp The output buffer.
     /// @param isz The input length, in bytes.
-    /// @param osz The output buffer capacity, in UTF-16 code units.
-    /// @return The number of UTF-16 code units written. No null terminator is written.
-    /// @throws i2c::trace_exception If the converted string does not fit in `osz` code units. `osz >= isz` always
-    /// fits; use `utf16_length` to get the exact size.
-    /// @throws utf8::exception If `inp` is not valid UTF-8 (`utf8::invalid_utf8`, `utf8::not_enough_room` for a
-    /// truncated sequence, or `utf8::invalid_code_point`). Malformed input is never repaired or replaced.
-    /// @note On either exception nothing is written past `outp + osz`, but the buffer contents are unspecified.
-    std::size_t convstr(char const* inp, char16_t* outp, int isz, int osz);
+    /// @param osz The output buffer capacity, in UTF-16 code units. Must be at least `isz` (the worst case), even if
+    /// the converted string would be shorter; otherwise this fails without converting.
+    /// @return The number of UTF-16 code units written (no null terminator), or an error if `osz < isz` or `inp` is not
+    /// valid UTF-8 (invalid or truncated sequence, overlong, encoded surrogate, out of range). On a UTF-8 error the
+    /// buffer contents are unspecified.
+    i2c::result<std::size_t> convstr(char const* inp, char16_t* outp, int isz, int osz) noexcept;
 
-    /// @brief Same as the 4-argument overload with `osz == sz`, which is always large enough, so this only throws
-    /// for malformed UTF-8.
+    /// @brief Same as the 4-argument overload with `osz == sz`, which is always large enough, so this fails only if
+    /// `inp` is not valid UTF-8.
     /// @param outp Must have room for at least `sz` UTF-16 code units.
-    std::size_t convstr(char const* inp, char16_t* outp, int sz);
+    i2c::result<std::size_t> convstr(char const* inp, char16_t* outp, int sz) noexcept;
 
-    /// @brief Converts UTF-16 to UTF-8 (via utfcpp's checked `utf8::utf16to8`) into a caller-provided buffer.
-    /// @param inp The UTF-16 input. Need not be null terminated. May be null only if `isz` is 0.
-    /// @param outp The output buffer. Nothing is written past `outp + osz`.
+    /// @brief Converts UTF-16 to UTF-8 (via utfcpp) into a caller-provided buffer.
+    /// @param inp The UTF-16 input. Need not be null terminated. May be null only if `isz` is 0. Must not contain
+    /// unpaired surrogates (see warning).
+    /// @param outp The output buffer.
     /// @param isz The input length, in UTF-16 code units.
-    /// @param osz The output buffer capacity, in bytes.
-    /// @return The number of bytes written. No null terminator is written.
-    /// @throws i2c::trace_exception If the converted string does not fit in `osz` bytes.
-    /// `osz >= isz * max_utf8_per_utf16` always fits; use `utf8_length` to get the exact size.
-    /// @throws utf8::invalid_utf16 If `inp` contains an unpaired surrogate.
-    /// @warning Lone surrogate support is questionable: C# strings may legally contain unpaired surrogates (e.g. a
-    /// string sliced through the middle of an emoji), and such strings cannot be converted at all; they throw rather
-    /// than being replaced with U+FFFD. Catch `utf8::invalid_utf16` if your strings may contain them.
-    /// @note On either exception nothing is written past `outp + osz`, but the buffer contents are unspecified.
-    std::size_t convstr(char16_t const* inp, char* outp, int isz, int osz);
-
-    /// @brief The exact number of UTF-16 code units `convstr` produces for this UTF-8 input.
-    /// @throws utf8::exception If `str` is not valid UTF-8.
-    std::size_t utf16_length(std::string_view str);
-    /// @brief The exact number of UTF-8 bytes `convstr` produces for this UTF-16 input.
-    /// @throws utf8::invalid_utf16 If `str` contains an unpaired surrogate.
-    std::size_t utf8_length(std::u16string_view str);
+    /// @param osz The output buffer capacity, in bytes. Must be at least `isz * max_utf8_per_utf16` (the worst case),
+    /// even if the converted string would be shorter; otherwise this fails without converting.
+    /// @return The number of bytes written (no null terminator), or an error if `osz` is below the worst case.
+    /// @warning Unpaired surrogates in `inp` are undefined behavior. C# strings may legally contain them (e.g. a string
+    /// sliced through the middle of an emoji), so don't rely on the result for such strings. The current
+    /// implementation returns an error for them, but that is not a guarantee.
+    i2c::result<std::size_t> convstr(char16_t const* inp, char* outp, int isz, int osz) noexcept;
 
     /// @brief Converts an il2cpp string to UTF-8.
-    /// @throws utf8::invalid_utf16 If the string contains an unpaired surrogate (see the warning on `convstr`).
+    /// @throws i2c::trace_exception If `convstr` fails (it currently does for unpaired surrogates).
+    /// @warning Unpaired surrogates in `str` are undefined behavior (see the warning on `convstr`).
     inline std::string to_string(Il2CppString* str) {
-        // overallocate to the worst case, then resize to the actual size after conversion
-        // TODO: Do we want to overallocate to the exact size? It would require a first pass to count the UTF-16 units, then a second pass to convert.
         std::string val(static_cast<std::size_t>(str->length) * max_utf8_per_utf16, '\0');
-        val.resize(convstr(str->chars, val.data(), str->length, static_cast<int>(val.size())));
+        // The buffer is the documented worst case, so this only fails on invalid input (e.g. unpaired surrogates).
+        auto const len = convstr(str->chars, val.data(), str->length, static_cast<int>(val.size()));
+        if (!len) {
+            throw i2c::trace_exception(len.error());
+        }
+        val.resize(*len);
         return val;
     }
     inline std::u16string to_u16string(Il2CppString* str) {
@@ -93,8 +86,9 @@ namespace i2c::strs {
     Il2CppString* alloc_str(std::u16string_view str);
 
     /// @brief Allocates a new il2cpp string holding `lhs` followed by `rhs`.
-    /// UTF-8 inputs are converted as by `convstr`, so those overloads throw `utf8::exception` on malformed UTF-8;
-    /// the UTF-16 and il2cpp string overloads are noexcept.
+    /// The UTF-8 overloads convert with `convstr` and throw `i2c::trace_exception` if the input is not valid UTF-8
+    /// (even when the other operand is null); the UTF-16 and il2cpp string overloads cannot fail.
+    /// A string_view / u16string_view whose `data()` is null counts as a null string, like a null `Il2CppString*`.
     /// If one side is null, returns a copy of the other; if both are null, returns null.
     Il2CppString* strappend(std::string_view const lhs, Il2CppString const* rhs);
     Il2CppString* strappend(std::u16string_view const lhs, Il2CppString const* rhs) noexcept;
@@ -156,8 +150,14 @@ struct ConstString {
     // Manually allocated string, dtor destructs in place
     // A UTF-8 literal of N bytes may produce fewer than N UTF-16 code units, so length is the converted size.
     // (Done in the body: `chars` is initialized after `length`, so converting in the init list would be overwritten.)
-    // Throws utf8::exception if the literal is not valid UTF-8.
-    ConstString(char const (&st)[sz]) { length = static_cast<int>(i2c::strs::convstr(st, chars, sz - 1)); }
+    // Throws i2c::trace_exception if the literal is not valid UTF-8.
+    ConstString(char const (&st)[sz]) {
+        auto const len = i2c::strs::convstr(st, chars, sz - 1);
+        if (!len) {
+            throw i2c::trace_exception(len.error());
+        }
+        length = static_cast<int>(*len);
+    }
     constexpr ConstString(char16_t const (&st)[sz]) noexcept {
         for (int i = 0; i < length; i++) {
             chars[i] = st[i];
