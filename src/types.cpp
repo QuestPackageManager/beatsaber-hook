@@ -251,6 +251,9 @@ static Il2CppGenericContainer const* get_generic_container(MethodInfo const* met
     }
 }
 
+// Recursively resolves method-level generic parameters (IL2CPP_TYPE_MVAR) and compound array/pointer types
+// wrapping them (T[], T[,], T*) to their concrete Il2CppClass using the supplied generic type arguments.
+// Returns nullptr if param_type does not depend on a method generic parameter or cannot be resolved.
 static Il2CppClass const* resolve_method_generic_class(
     Il2CppType const* param_type,
     Il2CppGenericContainer const* container,
@@ -323,6 +326,9 @@ i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass cons
         // logger.warn("is generic {} is inflated {}", method->is_generic, method->is_inflated);
         return match::none;
     }
+    // Reject null generic type arguments up front: a generic method cannot be instantiated with a null type
+    // argument (e.g. a failed class lookup), and letting nullptr through would either crash when resolving
+    // compound types (T[] / T*) or leave param_type as an unresolved MVAR that is_convertible_from accepts.
     for (auto const* gen : gen_types) {
         if (!gen) {
             return match::none;
@@ -338,8 +344,10 @@ i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass cons
             log_method(logger, method);
             continue;
         }
+        // Defensive guard for malformed or partially inflated metadata where a method reports no generic
+        // parameters (gen_count == 0) despite having an IL2CPP_TYPE_MVAR parameter.
         if (gen_count == 0 && param_type->type == IL2CPP_TYPE_MVAR) {
-            logger.warn("No generic args to extract paramIdx {}", i);
+            logger.warn("Method has no generic parameters available to resolve MVAR parameter {}", i);
             continue;
         }
         if (auto resolved_klass = resolve_method_generic_class(param_type, container, gen_types, i)) {
