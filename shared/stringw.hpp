@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include "api.hpp"
 #include "types.hpp"
 
@@ -60,16 +62,25 @@ namespace i2c::strs {
     /// @throws i2c::trace_exception If `convstr` fails (it currently does for unpaired surrogates).
     /// @warning Unpaired surrogates in `str` are undefined behavior (see the warning on `convstr`).
     inline std::string to_string(Il2CppString* str) {
-        if (!str) {
-            return {};
-        }
-        std::string val(static_cast<std::size_t>(str->length) * max_utf8_per_utf16, '\0');
-        // The buffer is the documented worst case, so this only fails on invalid input (e.g. unpaired surrogates).
-        auto const len = convstr(str->chars, val.data(), str->length, static_cast<int>(val.size()));
+        std::string val;
+        i2c::result<std::size_t> len = 0;
+        // std::string::resize_and_overwrite(count, op) (C++23) works in three steps:
+        //   1. It makes `val` own a buffer of at least `count` chars WITHOUT zero-filling it (unlike std::string(n, '\0')
+        //      or resize(n), which write `count` zeroes we'd immediately overwrite).
+        //   2. It calls op(buf, count), where `buf` points to that buffer; we convert straight into it. `count` is the
+        //      worst case (3 bytes per UTF-16 unit), so convstr always has room.
+        //   3. op returns how many chars it actually wrote, and the string's size becomes exactly that (the rest of the
+        //      buffer is discarded), so no separate resize is needed.
+        // On a conversion error op returns 0, leaving `val` empty. op must not throw (throwing from it is undefined
+        // behavior), so the error is stashed in `len` and thrown after resize_and_overwrite returns.
+        auto convert = [&](char* buf, std::size_t size) noexcept {
+            len = convstr(str->chars, buf, str->length, static_cast<int>(size));
+            return len.value_or(0);
+        };
+        val.resize_and_overwrite(static_cast<std::size_t>(str->length) * max_utf8_per_utf16, convert);
         if (!len) {
             throw i2c::trace_exception(len.error());
         }
-        val.resize(*len);
         return val;
     }
     inline std::u16string to_u16string(Il2CppString* str) {
@@ -136,31 +147,35 @@ namespace i2c::strs {
     bool strend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
     namespace detail {
-        /// Converts UTF-8 `str` to UTF-16 in a temporary buffer (on the stack when short) and returns `f(converted)`,
-        /// where `converted` is an `i2c::result<std::u16string_view>`: a view of the result (a null view for a null
-        /// `str`), or convstr's error if `str` is not valid UTF-8. The view is only valid during the call.
-        /// Shared by strappend (which throws on error) and StringW's comparisons (which compare as false).
+        /// Calls `f(buf)` with an uninitialized UTF-16 buffer of `units` code units: on the stack when short, otherwise
+        /// on the heap. The buffer is only valid during the call.
+        template <typename F>
+        decltype(auto) with_u16_buffer(std::size_t const units, F&& f) {
+            constexpr std::size_t stack_units = 256;
+            if (units <= stack_units) {
+                char16_t buf[stack_units];
+                return f(static_cast<char16_t*>(buf));
+            }
+            return f(std::make_unique_for_overwrite<char16_t[]>(units).get());
+        }
+
+        /// Converts UTF-8 `str` to UTF-16 in a temporary buffer and returns `f(converted)`, where `converted` is an
+        /// `i2c::result<std::u16string_view>`: a view of the result (a null view for a null `str`), or convstr's error
+        /// if `str` is not valid UTF-8. The view is only valid during the call.
         template <typename F>
         decltype(auto) with_utf16(std::string_view const str, F&& f) {
-            // TODO: Remove the deprecated std::string_view overloads of strcomp/strless/strstart/strend . Then this can be removed
             using converted = i2c::result<std::u16string_view>;
             if (!str.data()) {
                 return f(converted(std::u16string_view()));
             }
-            auto run = [&](char16_t* buf) -> decltype(auto) {
+            auto convert = [&](char16_t* buf) -> decltype(auto) {
                 auto len = convstr(str.data(), buf, static_cast<int>(str.size()));  // str.size() units always fit
                 if (!len) {
                     return f(converted(std::unexpected(std::move(len.error()))));
                 }
                 return f(converted(std::u16string_view(buf, *len)));
             };
-            constexpr std::size_t stack_units = 256;
-            if (str.size() <= stack_units) {
-                char16_t buf[stack_units];
-                return run(buf);
-            }
-            std::u16string buf(str.size(), u'\0');
-            return run(buf.data());
+            return with_u16_buffer(str.size(), convert);
         }
     }  // namespace detail
 
@@ -304,7 +319,8 @@ struct StringW {
 
     template <i2c::strs::convertible_to_il2cpp T>
     bool operator==(T const& rhs) const noexcept {
-        return compare_as_utf16(rhs, [&](auto const& r) { return i2c::strs::strcomp(inst, r); });
+        auto compare = [&](auto const& r) { return i2c::strs::strcomp(inst, r); };
+        return compare_as_utf16(rhs, compare);
     }
     bool operator==(StringW const& rhs) const noexcept { return this->operator==(rhs.inst); }
 
@@ -323,19 +339,22 @@ struct StringW {
 
     template <i2c::strs::convertible_to_il2cpp T>
     bool operator<(T const& rhs) const noexcept {
-        return compare_as_utf16(rhs, [&](auto const& r) { return i2c::strs::strless(inst, r); });
+        auto compare = [&](auto const& r) { return i2c::strs::strless(inst, r); };
+        return compare_as_utf16(rhs, compare);
     }
     bool operator<(StringW const& rhs) const noexcept { return this->operator<(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
     bool starts_with(T const& rhs) const noexcept {
-        return compare_as_utf16(rhs, [&](auto const& r) { return i2c::strs::strstart(inst, r); });
+        auto compare = [&](auto const& r) { return i2c::strs::strstart(inst, r); };
+        return compare_as_utf16(rhs, compare);
     }
     bool starts_with(StringW const& rhs) const noexcept { return starts_with(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
     bool ends_with(T const& rhs) const noexcept {
-        return compare_as_utf16(rhs, [&](auto const& r) { return i2c::strs::strend(inst, r); });
+        auto compare = [&](auto const& r) { return i2c::strs::strend(inst, r); };
+        return compare_as_utf16(rhs, compare);
     }
     bool ends_with(StringW const& rhs) const noexcept { return ends_with(rhs.inst); }
 
@@ -359,11 +378,16 @@ struct StringW {
    private:
     /// Calls `f(rhs)`, first converting UTF-8 (anything viewable as std::string_view) to UTF-16 so the comparison is
     /// code unit against code unit. Invalid UTF-8 compares as false.
+    /// Whether `T` is a UTF-8 operand (viewable as std::string_view, not as std::u16string_view).
+    template <typename T>
+    static constexpr bool is_utf8 = std::is_constructible_v<std::string_view, T const&> && !std::is_constructible_v<std::u16string_view, T const&>;
+
     template <typename T, typename F>
     static bool compare_as_utf16(T const& rhs, F&& f) noexcept {
         // TODO: Remove the deprecated std::string_view overloads of strcomp/strless/strstart/strend . Then this can be removed
-        if constexpr (std::is_constructible_v<std::string_view, T const&> && !std::is_constructible_v<std::u16string_view, T const&>) {
-            return i2c::strs::detail::with_utf16(std::string_view(rhs), [&](i2c::result<std::u16string_view> const& rhs16) { return rhs16 && f(*rhs16); });
+        if constexpr (is_utf8<T>) {
+            auto compare_converted = [&](i2c::result<std::u16string_view> const& rhs16) { return rhs16 && f(*rhs16); };
+            return i2c::strs::detail::with_utf16(std::string_view(rhs), compare_converted);
         } else {
             return f(rhs);
         }

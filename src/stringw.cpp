@@ -71,47 +71,83 @@ Il2CppString* i2c::strs::alloc_str(std::u16string_view str) {
     return functions::string_new_utf16(str.data(), str.size());
 }
 
-static Il2CppString* create_string(int length) {
-    // Why run this method here instead of using string_new_len?
-    return i2c::run_method<Il2CppString*>(i2c::class_of<Il2CppString*>(), "CreateString", Il2CppChar('\0'), length);
+/// Makes an il2cpp string whose contents are written by a caller-supplied "builder" (`fill`).
+///
+/// How a builder is used:
+///   1. build_string gets a temporary, uninitialized UTF-16 buffer with room for `max_units` code units (on the stack
+///      when short, otherwise on the heap; see detail::with_u16_buffer).
+///   2. It calls `fill(buf)`. The builder writes the string's contents to the start of `buf`, never more than
+///      `max_units` units, and returns how many units it actually wrote. That can be fewer than `max_units`: a UTF-8
+///      operand is sized by its byte count but usually converts to fewer UTF-16 units.
+///   3. build_string copies exactly those units into a new il2cpp string with one string_new_utf16 call. The buffer
+///      is then freed, so the builder must not keep `buf`.
+/// If the builder throws (e.g. on malformed UTF-8), no string is created and the exception propagates.
+///
+/// Building in a temporary buffer costs one extra memcpy, but is much cheaper than allocating the il2cpp string up
+/// front through String.CreateString via runtime_invoke (method lookup, boxed arguments).
+template <typename F>
+static Il2CppString* build_string(std::size_t const max_units, F&& fill) {
+    auto make_string = [&](char16_t* buf) {
+        auto const len = fill(buf);  // the builder writes into buf and reports how much it wrote
+        i2c::functions::initialize();
+        return i2c::functions::string_new_utf16(buf, static_cast<int32_t>(len));
+    };
+    // The builder is called with a temporary buffer of max_units code units. The buffer is only valid during the call.
+    return i2c::strs::detail::with_u16_buffer(max_units, make_string);
 }
 
-/// Core of every strappend overload. A view with null data() is a null string: null + null is null, and null + string
+/// Converts UTF-8 `str` into `out` (which must have room for `str.size()` units) and returns the end of the output.
+/// @throws i2c::trace_exception If `str` is not valid UTF-8.
+static char16_t* convert_to(std::string_view const str, char16_t* out) {
+    auto const len = i2c::strs::convstr(str.data(), out, static_cast<int>(str.size()));
+    if (!len) {
+        throw i2c::trace_exception(len.error());
+    }
+    return out + *len;
+}
+
+/// Core of the strappend overloads. A view with null data() is a null string: null + null is null, and null + string
 /// is a copy of the string.
 static Il2CppString* append_views(std::u16string_view const lhs, std::u16string_view const rhs) noexcept {
-    if (!lhs.data()) {
-        return rhs.data() ? i2c::strs::alloc_str(rhs) : nullptr;
+    if (!lhs.data() && !rhs.data()) {
+        return nullptr;
     }
-    if (!rhs.data()) {
-        return i2c::strs::alloc_str(lhs);
-    }
-    auto result = create_string(static_cast<int>(lhs.size() + rhs.size()));
-    std::copy(rhs.begin(), rhs.end(), std::copy(lhs.begin(), lhs.end(), result->chars));
-    return result;
+    // Builder: copy lhs to the start of buf, then rhs right after it. Each std::ranges::copy returns (in .out) the end
+    // of what it wrote, so the second copy starts where the first ended, and `end - buf` is the total length.
+    auto builder = [&](char16_t* buf) {
+        return std::ranges::copy(rhs, std::ranges::copy(lhs, buf).out).out - buf;
+    };
+    return build_string(lhs.size() + rhs.size(), builder);
 }
 
-/// Converts `str` to UTF-16 and returns `f(view)` (a null view for a null `str`).
-/// @throws i2c::trace_exception If `str` is not valid UTF-8.
-template <typename F>
-static Il2CppString* with_utf16(std::string_view const str, F&& f) {
-    return i2c::strs::detail::with_utf16(str, [&](i2c::result<std::u16string_view> const& str16) {
-        if (!str16) {
-            throw i2c::trace_exception(str16.error());
-        }
-        return f(*str16);
-    });
-}
-
-// The UTF-8 overloads always convert with convstr, even when the other side is null, so malformed UTF-8 throws
-// regardless of the other operand.
+// The UTF-8 overloads convert straight into the joined buffer. They convert even when the other side is null (it then
+// contributes nothing), so malformed UTF-8 throws regardless of the other operand. A null UTF-8 view is a null string.
 Il2CppString* i2c::strs::strappend(std::string_view const lhs, Il2CppString const* rhs) {
-    return with_utf16(lhs, [&](std::u16string_view lhs16) { return append_views(lhs16, to_u16string_view(rhs)); });
+    auto const rhs16 = to_u16string_view(rhs);
+    if (!lhs.data()) {
+        return append_views({}, rhs16);
+    }
+    // Builder: convert lhs (UTF-8) to the start of buf, then copy rhs16 right after the converted text. lhs needs at most
+    // lhs.size() units, so lhs.size() + rhs16.size() always fits; convert_to returns where the conversion ended.
+    auto builder = [&](char16_t* buf) {
+        return std::ranges::copy(rhs16, convert_to(lhs, buf)).out - buf;
+    };
+    return build_string(lhs.size() + rhs16.size(), builder);
 }
 Il2CppString* i2c::strs::strappend(std::u16string_view const lhs, Il2CppString const* rhs) noexcept {
     return append_views(lhs, to_u16string_view(rhs));
 }
 Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, std::string_view const rhs) {
-    return with_utf16(rhs, [&](std::u16string_view rhs16) { return append_views(to_u16string_view(lhs), rhs16); });
+    auto const lhs16 = to_u16string_view(lhs);
+    if (!rhs.data()) {
+        return append_views(lhs16, {});
+    }
+    // Builder: copy lhs16 to the start of buf, then convert rhs (UTF-8) right after it. rhs needs at most rhs.size()
+    // units, so lhs16.size() + rhs.size() always fits; convert_to returns where the conversion ended.
+    auto builder = [&](char16_t* buf) {
+        return convert_to(rhs, std::ranges::copy(lhs16, buf).out) - buf;
+    };
+    return build_string(lhs16.size() + rhs.size(), builder);
 }
 Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
     return append_views(to_u16string_view(lhs), rhs);

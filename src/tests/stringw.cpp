@@ -259,6 +259,11 @@ TEST(stringw_comparisons) {
     check(accented == std::string("h\xC3\xA9llo \xF0\x9F\x98\x80"), "StringW == non-ASCII std::string");
     check(accented.starts_with("h\xC3\xA9") && accented.ends_with("\xF0\x9F\x98\x80"), "StringW starts/ends_with non-ASCII");
     check(StringW("\xC3\xA9") < "\xC3\xAA" && !(StringW("\xC3\xAA") < "\xC3\xA9"), "StringW < non-ASCII");
+    // operator== rejects on length before converting: valid UTF-8 of n bytes is ceil(n / 3) to n UTF-16 units.
+    StringW euros("\xE2\x82\xAC\xE2\x82\xAC");  // "€€": 6 bytes, 2 units (the 3:1 edge)
+    check(euros == "\xE2\x82\xAC\xE2\x82\xAC", "== at 3 bytes per unit");
+    check(StringW("\xF0\x9F\x98\x80") == "\xF0\x9F\x98\x80", "== with a 4-byte character (2 units)");
+    check(!(euros == "\xE2\x82\xAC") && !(euros == "abcdefg"), "== length mismatch in both directions");
     // Invalid UTF-8 never compares equal / less / prefix / suffix.
     check(!(abc == "\xFF") && !(abc < "\xFF") && !abc.starts_with("\xFF") && !abc.ends_with("\xFF"), "invalid UTF-8 compares false");
     // Long operands take detail::with_utf16's heap path.
