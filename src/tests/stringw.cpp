@@ -215,6 +215,15 @@ TEST(stringw_utf_conversion) {
     static ConstString const_e("\xC3\xA9t\xC3\xA9");  // "été"
     check(static_cast<std::u16string_view>(const_e) == u"été", "ConstString non-ASCII view");
     check(static_cast<StringW>(static_cast<Il2CppString*>(const_e)).size() == 3, "ConstString non-ASCII length");
+    // ConstString's std::string/u16string/wstring conversions go through the const-pointer to_* overloads.
+    check(static_cast<std::string>(const_e) == "\xC3\xA9t\xC3\xA9", "ConstString to std::string");
+    check(static_cast<std::u16string>(const_e) == u"\u00E9t\u00E9", "ConstString to std::u16string");
+    check(static_cast<std::wstring>(const_e).size() == 3, "ConstString to std::wstring");
+
+    // A null il2cpp string converts to empty strings instead of being dereferenced.
+    check(i2c::strs::to_string(nullptr).empty() && i2c::strs::to_u16string(nullptr).empty() && i2c::strs::to_wstring(nullptr).empty(),
+          "to_* converters on null");
+    check(static_cast<std::string>(StringW(nullptr)).empty(), "StringW(nullptr) to std::string");
 
     if (ok) {
         LOG_OK("stringw_utf_conversion passed");
@@ -259,7 +268,7 @@ TEST(stringw_comparisons) {
     check(accented == std::string("h\xC3\xA9llo \xF0\x9F\x98\x80"), "StringW == non-ASCII std::string");
     check(accented.starts_with("h\xC3\xA9") && accented.ends_with("\xF0\x9F\x98\x80"), "StringW starts/ends_with non-ASCII");
     check(StringW("\xC3\xA9") < "\xC3\xAA" && !(StringW("\xC3\xAA") < "\xC3\xA9"), "StringW < non-ASCII");
-    // operator== rejects on length before converting: valid UTF-8 of n bytes is ceil(n / 3) to n UTF-16 units.
+    // Length edge cases: valid UTF-8 of n bytes is ceil(n / 3) to n UTF-16 units.
     StringW euros("\xE2\x82\xAC\xE2\x82\xAC");  // "€€": 6 bytes, 2 units (the 3:1 edge)
     check(euros == "\xE2\x82\xAC\xE2\x82\xAC", "== at 3 bytes per unit");
     check(StringW("\xF0\x9F\x98\x80") == "\xF0\x9F\x98\x80", "== with a 4-byte character (2 units)");

@@ -61,7 +61,11 @@ namespace i2c::strs {
     /// @brief Converts an il2cpp string to UTF-8.
     /// @throws i2c::trace_exception If `convstr` fails (it currently does for unpaired surrogates).
     /// @warning Unpaired surrogates in `str` are undefined behavior (see the warning on `convstr`).
-    inline std::string to_string(Il2CppString* str) {
+    /// A null `str` gives an empty string, like the other to_* converters.
+    inline std::string to_string(Il2CppString const* str) {
+        if (!str) {
+            return {};
+        }
         std::string val;
         i2c::result<std::size_t> len = 0;
         // std::string::resize_and_overwrite(count, op) (C++23) works in three steps:
@@ -83,13 +87,13 @@ namespace i2c::strs {
         }
         return val;
     }
-    inline std::u16string to_u16string(Il2CppString* str) {
+    inline std::u16string to_u16string(Il2CppString const* str) {
         if (!str) {
             return {};
         }
         return {str->chars, static_cast<std::size_t>(str->length)};
     }
-    inline std::wstring to_wstring(Il2CppString* str) {
+    inline std::wstring to_wstring(Il2CppString const* str) {
         if (!str) {
             return {};
         }
