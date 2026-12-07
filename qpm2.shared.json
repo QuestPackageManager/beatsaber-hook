@@ -40,21 +40,21 @@
       "id": "beatsaber-hook"
     },
     "dependencies": {
+      "flamingo": {
+        "versionRange": "^1.2.1",
+        "qmod": "required"
+      },
       "libil2cpp": {
         "versionRange": "^39.0.0",
-        "qmod": "none"
-      },
-      "scotland2": {
-        "versionRange": "^0.1.2",
         "qmod": "none"
       },
       "paper2_scotland2": {
         "versionRange": "^4.4.0",
         "qmod": "required"
       },
-      "flamingo": {
-        "versionRange": "^1.2.1",
-        "qmod": "required"
+      "scotland2": {
+        "versionRange": "^0.1.2",
+        "qmod": "none"
       }
     },
     "devDependencies": {
@@ -72,25 +72,11 @@
     }
   },
   "restoredDependencies": {
-    "libil2cpp": {
-      "restoredVersion": "39.0.0",
-      "qpkgChecksum": "d72a3dca22cd970536265e4a5df7e45900dadb9cb473800ff35c4bd6421db5aa",
-      "restoredBinaries": [],
-      "restoredEnv": {}
-    },
     "capstone": {
-      "restoredVersion": "5.0.9",
-      "qpkgChecksum": "8d22948cd286bd225d78fbf3affb374b1105cf9431767855f2066ce358888a55",
+      "restoredVersion": "5.0.10",
+      "qpkgChecksum": "b151714a7867572f4b72b3ce504e46e35ca43682de1eeb972f33d2d32c9136fd",
       "restoredBinaries": [
         "libcapstone.a"
-      ],
-      "restoredEnv": {}
-    },
-    "scotland2": {
-      "restoredVersion": "0.1.9",
-      "qpkgChecksum": "1aa400bbe4c9d7a87f81673267b422deb9005fb4cf2e03164a838eb04dd2be47",
-      "restoredBinaries": [
-        "build/libsl2.so"
       ],
       "restoredEnv": {}
     },
@@ -102,6 +88,18 @@
       ],
       "restoredEnv": {}
     },
+    "fmt": {
+      "restoredVersion": "12.2.1",
+      "qpkgChecksum": "918012cba1ed2c388ffab91a7bf66e101d0afea8581f0aad9d971097f4217e7d",
+      "restoredBinaries": [],
+      "restoredEnv": {}
+    },
+    "libil2cpp": {
+      "restoredVersion": "39.0.1",
+      "qpkgChecksum": "d842433f7b4674588bbb10cd269914390b2c2baa4d99e99d0cb2133e997305df",
+      "restoredBinaries": [],
+      "restoredEnv": {}
+    },
     "paper2_scotland2": {
       "restoredVersion": "4.8.1",
       "qpkgChecksum": "da6439e3f0f09384cdcf95ee5329ad990ae8d0f96b0e661b093231a955b21f75",
@@ -110,10 +108,12 @@
       ],
       "restoredEnv": {}
     },
-    "fmt": {
-      "restoredVersion": "12.2.1",
-      "qpkgChecksum": "918012cba1ed2c388ffab91a7bf66e101d0afea8581f0aad9d971097f4217e7d",
-      "restoredBinaries": [],
+    "scotland2": {
+      "restoredVersion": "0.1.9",
+      "qpkgChecksum": "1aa400bbe4c9d7a87f81673267b422deb9005fb4cf2e03164a838eb04dd2be47",
+      "restoredBinaries": [
+        "build/libsl2.so"
+      ],
       "restoredEnv": {}
     }
   },
