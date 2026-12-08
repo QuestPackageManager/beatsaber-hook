@@ -9,6 +9,47 @@ namespace i2c {
     // The purpose of the separate implementation and overloads is to preserve the compile time type of class_or_inst,
     // while still allowing for the elegant construction of find_class_info with multiple parameters (namepace + name)
     namespace detail {
+        // Matches pointers to complete Il2CppObject-derived types, which are the only arguments that can hold a boxed
+        // value type. Excludes incomplete forward-declared types, unmanaged value-type pointers, and by_ref wrappers.
+        template <typename T>
+        concept boxed_object_ptr =
+            std::is_pointer_v<T> &&
+            requires { sizeof(std::remove_pointer_t<T>); } &&
+            std::is_base_of_v<Il2CppObject, std::remove_cv_t<std::remove_pointer_t<T>>>;
+
+        // Converts a C++ argument to the pointer expected by il2cpp_runtime_invoke / il2cpp_field_*_set_value.
+        // Delegates to to_object<false>, and if the argument is a boxed value-type Il2CppObject* targeting a value-type
+        // class, unboxes it with object_unbox so IL2CPP receives a pointer to the payload instead of the object header.
+        // Leaves reference targets (e.g. System.Object, interfaces), unboxed value types, by_ref<T>, and raw pointers untouched.
+        template <typename T>
+        void* to_unboxed_value(T& value, Il2CppClass const* target_class) noexcept {
+            void* ptr = to_object<false>(value);
+            if constexpr (boxed_object_ptr<std::remove_cvref_t<T>>) {
+                auto* obj = static_cast<Il2CppObject*>(ptr);
+                if (obj && obj->klass && target_class && functions::class_is_valuetype(obj->klass) &&
+                    functions::class_is_valuetype(target_class)) {
+                    return functions::object_unbox(obj);
+                }
+            }
+            return ptr;
+        }
+
+        // Overload resolving a parameter or field's Il2CppType* to its Il2CppClass* before applying the same unboxing rule.
+        template <typename T>
+        void* to_unboxed_value(T& value, Il2CppType const* target_type) noexcept {
+            void* ptr = to_object<false>(value);
+            if constexpr (boxed_object_ptr<std::remove_cvref_t<T>>) {
+                auto* obj = static_cast<Il2CppObject*>(ptr);
+                if (obj && obj->klass && target_type && functions::class_is_valuetype(obj->klass)) {
+                    if (auto target_class = functions::class_from_il2cpp_type(target_type);
+                        target_class && functions::class_is_valuetype(target_class)) {
+                        return functions::object_unbox(obj);
+                    }
+                }
+            }
+            return ptr;
+        }
+
         template <typename T = void, type_check::has_class... TArgs>
         requires(type_check::full_type<remove_result_t<T>>)
         T run_method_impl(find_class_info klass, auto&& class_or_inst, find_method_info method, auto&&... args) noexcept(i2c::is_result_v<T>) {
@@ -45,10 +86,17 @@ namespace i2c {
                 method_info = make_generic(method_info, {class_of<TArgs>()...});
             }
             // Invoke the method with runtime_invoke - using the method pointer would be more performant,
-            // but much more effort to catch and handle exceptions with their info
+            // but much more effort to catch and handle exceptions with their info.
+            // Use to_unboxed_value instead of to_object<false>: to_object<false> passes a boxed Il2CppObject* as-is,
+            // whereas runtime_invoke expects a pointer to the unboxed payload whenever the declaring class or parameter is a value type.
             functions::initialize();
-            void* inst = method_info->flags & METHOD_ATTRIBUTE_STATIC ? nullptr : to_object<false>(class_or_inst);
-            std::array<void*, sizeof...(args)> params{to_object<false>(args)...};
+            void* inst = method_info->flags & METHOD_ATTRIBUTE_STATIC ? nullptr : to_unboxed_value(class_or_inst, method_info->klass);
+            auto make_params = [&]<std::size_t... I>(std::index_sequence<I...>) {
+                return std::array<void*, sizeof...(args)>{
+                    to_unboxed_value(args, functions::method_get_param(method_info, static_cast<uint32_t>(I)))...
+                };
+            };
+            auto params = make_params(std::index_sequence_for<decltype(args)...>{});
             Il2CppException* ex = nullptr;
             Il2CppObject* ret = functions::runtime_invoke(method_info, inst, params.data(), &ex);
             if (ex) {
@@ -114,7 +162,8 @@ namespace i2c {
                 return result_or_throw<R>("Field type does not match");
             }
             functions::initialize();
-            auto converted_value = to_object<false>(value);
+            // Unbox boxed value-type Il2CppObject* arguments; il2cpp_field_*_set_value expects a pointer to the raw value.
+            auto converted_value = to_unboxed_value(value, field_info->type);
             if (field_info->type->attrs & FIELD_ATTRIBUTE_STATIC) {
                 functions::field_static_set_value(field_info, converted_value);
             } else {
