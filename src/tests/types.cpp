@@ -1,6 +1,7 @@
 #include "types.hpp"
 
 #include "arrayw.hpp"
+#include "byref.hpp"
 #include "find.hpp"
 #include "listw.hpp"
 #include "members.hpp"
@@ -151,5 +152,82 @@ TEST(arrays_and_generics) {
         LOG_OK("try_cast to string -> {}", fmt::ptr(invalid_try_cast));
     } catch (std::exception const& e) {
         LOG_FAIL("List<int> test failed: {}", e.what());
+    }
+}
+
+TEST(generic_array_param_match) {
+    LOG_OK("Starting generic array param_match tests");
+
+    try {
+        // Array.IndexOf<int>(int[], int) - value type T[]
+        ArrayW<int> int_arr(5);
+        int_arr[0] = 10;
+        int_arr[1] = 20;
+        int_arr[2] = 30;
+        int_arr[3] = 40;
+        int_arr[4] = 50;
+
+        auto found_idx = i2c::run_method<int, int>({"System", "Array"}, "IndexOf", int_arr, 40);
+        if (found_idx == 3) {
+            LOG_OK("Array.IndexOf<int>(arr, 40) -> {}", found_idx);
+        } else {
+            LOG_FAIL("Array.IndexOf<int>(arr, 40) mismatch: got {}, expected 3", found_idx);
+        }
+
+        auto missing_idx = i2c::run_method<int, int>({"System", "Array"}, "IndexOf", int_arr, 999);
+        if (missing_idx == -1) {
+            LOG_OK("Array.IndexOf<int>(arr, 999) -> {}", missing_idx);
+        } else {
+            LOG_FAIL("Array.IndexOf<int>(arr, 999) mismatch: got {}, expected -1", missing_idx);
+        }
+
+        // Array.IndexOf<int>(int[], int, int) - overload with startIndex
+        auto offset_idx = i2c::run_method<int, int>({"System", "Array"}, "IndexOf", int_arr, 40, 2);
+        if (offset_idx == 3) {
+            LOG_OK("Array.IndexOf<int>(arr, 40, 2) -> {}", offset_idx);
+        } else {
+            LOG_FAIL("Array.IndexOf<int>(arr, 40, 2) mismatch: got {}, expected 3", offset_idx);
+        }
+
+        // Array.IndexOf<String>(String[], String) - reference type T[]
+        ArrayW<StringW> str_arr(3);
+        str_arr[0] = StringW("alpha");
+        str_arr[1] = StringW("beta");
+        str_arr[2] = StringW("gamma");
+
+        auto str_idx = i2c::run_method<int, StringW>({"System", "Array"}, "IndexOf", str_arr, StringW("beta"));
+        if (str_idx == 1) {
+            LOG_OK("Array.IndexOf<String>(str_arr, 'beta') -> {}", str_idx);
+        } else {
+            LOG_FAIL("Array.IndexOf<String>(str_arr, 'beta') mismatch: got {}, expected 1", str_idx);
+        }
+
+        // Array.Resize<int>(ref int[], int) - byref generic array parameter (ref T[])
+        i2c::run_method<void, int>({"System", "Array"}, "Resize", by_ref(int_arr), 7);
+        if (int_arr.size() == 7 && int_arr[3] == 40 && int_arr[6] == 0) {
+            LOG_OK("Array.Resize<int>(ref arr, 7) resized cleanly to size {}", int_arr.size());
+        } else {
+            LOG_FAIL("Array.Resize<int>(ref arr, 7) failed: size={}", int_arr.size());
+        }
+
+        // Mismatched generic type argument should not match
+        auto wrong_method = i2c::find_method(
+            {"System", "Array"}, {"IndexOf", {i2c::class_of<StringW>()}, {i2c::type_of<ArrayW<int>>(), i2c::type_of<int>()}}
+        );
+        if (!wrong_method) {
+            LOG_OK("Array.IndexOf<String>(int[], int) rejected as expected");
+        } else {
+            LOG_FAIL("Array.IndexOf<String>(int[], int) unexpectedly matched {}", fmt::ptr(wrong_method));
+        }
+
+        // Array.Empty<int>()
+        auto empty_arr = i2c::run_method<ArrayW<int>, int>({"System", "Array"}, "Empty");
+        if (empty_arr && empty_arr.size() == 0) {
+            LOG_OK("Array.Empty<int>() returned empty array");
+        } else {
+            LOG_FAIL("Array.Empty<int>() failed");
+        }
+    } catch (std::exception const& e) {
+        LOG_FAIL("Generic array param_match test failed: {}", e.what());
     }
 }
