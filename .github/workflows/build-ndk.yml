@@ -30,6 +30,9 @@ on:
       - 'feat/*'
       - 'fix/*'
 
+permissions:
+  contents: write
+
 env:
     module_id: beatsaber-hook
     qmod_name: beatsaber-hook
@@ -121,7 +124,7 @@ jobs:
       id: upload_file_release
       uses: softprops/action-gh-release@v3
       with:
-        tag_name: ${{ github.event.inputs.version }}
+        tag_name: ${{ steps.version.outputs.TAG }}
         body: |
           Build ID: ${{ steps.libname.outputs.BUILD_ID }}
         files: |

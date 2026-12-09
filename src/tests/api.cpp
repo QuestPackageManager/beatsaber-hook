@@ -2,6 +2,61 @@
 
 #include "tests.hpp"
 
+#include <atomic>
+#include <thread>
+#include <vector>
+
+// Ensure concurrent CheckS_GlobalMetadata calls initialize global metadata safely without data races or invalid decoded records.
+TEST(global_metadata_concurrent_init) {
+    using namespace i2c::functions;
+    initialize();
+
+    auto* list = class_from_name(get_corlib(), "System.Collections.Generic", "List`1");
+    if (!list || !list->typeMetadataHandle) {
+        LOG_FAIL("System.Collections.Generic.List`1 has no metadata handle");
+        return;
+    }
+
+    constexpr int thread_count = 4;
+    std::atomic<int> ready{0};
+    std::atomic<bool> start{false};
+    std::atomic<bool> failed{false};
+
+    std::vector<std::thread> workers;
+    workers.reserve(thread_count);
+    for (int i = 0; i < thread_count; ++i) {
+        workers.emplace_back([&]() {
+            ready.fetch_add(1, std::memory_order_acq_rel);
+            while (!start.load(std::memory_order_acquire)) {
+                std::this_thread::yield();
+            }
+            CheckS_GlobalMetadata();
+            auto index = MetadataCache_GetIndexForTypeDefinition(list);
+            auto const* def = MetadataCache_GetTypeDefinitionFromIndex(index);
+            auto const* container = def ? MetadataCache_GetGenericContainerFromIndex(def->genericContainerIndex) : nullptr;
+            auto const* param = container ? MetadataCache_GetGenericParameterFromIndex(container->genericParameterStart) : nullptr;
+            if (!def || !container || !param || std::string_view(MetadataCache_GetStringFromIndex(def->nameIndex)) != "List`1" ||
+                std::string_view(MetadataCache_GetStringFromIndex(param->nameIndex)) != "T") {
+                failed.store(true, std::memory_order_release);
+            }
+        });
+    }
+
+    while (ready.load(std::memory_order_acquire) < thread_count) {
+        std::this_thread::yield();
+    }
+    start.store(true, std::memory_order_release);
+    for (auto& worker : workers) {
+        worker.join();
+    }
+
+    if (failed.load(std::memory_order_acquire)) {
+        LOG_FAIL("Concurrent global metadata initialization produced invalid decoded records");
+    } else {
+        LOG_OK("Concurrent global metadata initialization succeeded across {} threads", thread_count);
+    }
+}
+
 TEST(global_metadata_resolution) {
     using namespace i2c::functions;
     initialize();
@@ -78,6 +133,111 @@ TEST(metadata_record_accessors) {
         LOG_FAIL("List`1 generic parameter {} did not round-trip", container->genericParameterStart);
     } else {
         LOG_OK("List`1 generic parameter T round-tripped");
+    }
+
+    // Ensure null metadata handles and null classes return invalid indices and null records.
+    auto null_param_index = MetadataCache_GetGenericParameterIndexFromParameter(nullptr);
+    if (null_param_index != kGenericParameterIndexInvalid || MetadataCache_GetGenericParameterFromIndex(null_param_index) != nullptr) {
+        LOG_FAIL("Null generic parameter handle returned index {}, expected {}", null_param_index, kGenericParameterIndexInvalid);
+    } else {
+        LOG_OK("Null generic parameter handle returned invalid index");
+    }
+
+    auto null_type_index = MetadataCache_GetIndexForTypeDefinition(static_cast<Il2CppClass const*>(nullptr));
+    if (null_type_index != kTypeDefinitionIndexInvalid || MetadataCache_GetTypeDefinition(nullptr) != nullptr) {
+        LOG_FAIL("Null class returned metadata index {}, expected {}", null_type_index, kTypeDefinitionIndexInvalid);
+    } else {
+        LOG_OK("Null class returned invalid metadata index");
+    }
+}
+
+// Ensure synthesized array classes (which have no typeMetadataHandle) return an invalid index and null definition.
+TEST(array_class_metadata_lookup) {
+    using namespace i2c::functions;
+    initialize();
+
+    auto* element = defaults->int32_class;
+    if (!element || !element->typeMetadataHandle) {
+        LOG_FAIL("System.Int32 has no metadata handle");
+        return;
+    }
+    auto index = MetadataCache_GetIndexForTypeDefinition(element);
+    if (index == kTypeDefinitionIndexInvalid || MetadataCache_GetTypeHandleFromIndex(index) != element->typeMetadataHandle) {
+        LOG_FAIL("System.Int32 metadata handle did not round-trip (index {})", index);
+        return;
+    }
+    LOG_OK("System.Int32 metadata handle round-tripped (index {})", index);
+
+    for (unsigned rank : {1u, 2u}) {
+        auto* array = array_class_get(element, rank);
+        if (!array || array->typeMetadataHandle) {
+            LOG_FAIL("Expected a rank-{} System.Int32 array without a metadata handle", rank);
+            continue;
+        }
+        auto arrayIndex = MetadataCache_GetIndexForTypeDefinition(array);
+        if (arrayIndex != kTypeDefinitionIndexInvalid) {
+            LOG_FAIL("Rank-{} System.Int32 array returned metadata index {}, expected {}", rank, arrayIndex, kTypeDefinitionIndexInvalid);
+        } else {
+            LOG_OK("Rank-{} System.Int32 array has no metadata index", rank);
+        }
+        if (MetadataCache_GetTypeDefinition(array) != nullptr) {
+            LOG_FAIL("Rank-{} System.Int32 array returned a metadata definition", rank);
+        } else {
+            LOG_OK("Rank-{} System.Int32 array has no metadata definition", rank);
+        }
+    }
+}
+
+// Verify that xref-resolved Class_GetPtrClass and GenericClass_CreateClass/GetClass produce valid runtime classes.
+TEST(class_ptr_and_generic_create_xrefs) {
+    using namespace i2c::functions;
+    initialize();
+    CheckS_GlobalMetadata();
+
+    if (!Class_GetPtrClass || !GenericClass_CreateClass || !GenericClass_GetClass) {
+        LOG_FAIL("Class_GetPtrClass or GenericClass_CreateClass/GetClass was not resolved");
+        return;
+    }
+
+    auto* element = defaults->int32_class;
+    if (!element) {
+        LOG_FAIL("System.Int32 default class is null");
+        return;
+    }
+
+    LOG_OK("Testing Class_GetPtrClass on System.Int32 ({})", fmt::ptr(Class_GetPtrClass));
+    auto* ptr_class = Class_GetPtrClass(element);
+    if (!ptr_class || !type_is_pointer_type(class_get_type_const(ptr_class)) || class_get_element_class(ptr_class) != element ||
+        Class_GetPtrClass(element) != ptr_class) {
+        LOG_FAIL("Class_GetPtrClass(System.Int32) returned invalid pointer class {}", fmt::ptr(ptr_class));
+    } else {
+        LOG_OK("Class_GetPtrClass(System.Int32) resolved valid pointer class {}", class_get_name_const(ptr_class));
+    }
+
+    if (!s_Il2CppMetadataRegistration || !s_Il2CppMetadataRegistration->genericClasses || s_Il2CppMetadataRegistration->genericClassesCount <= 0) {
+        LOG_FAIL("Metadata registration has no generic classes table");
+        return;
+    }
+
+    Il2CppGenericClass* uncached = nullptr;
+    for (int32_t i = 0; i < s_Il2CppMetadataRegistration->genericClassesCount; ++i) {
+        auto* candidate = s_Il2CppMetadataRegistration->genericClasses[i];
+        if (candidate && candidate->type && !candidate->cached_class) {
+            uncached = candidate;
+            break;
+        }
+    }
+    if (!uncached) {
+        LOG_FAIL("Could not find an uncached Il2CppGenericClass to exercise GenericClass_CreateClass");
+        return;
+    }
+
+    LOG_OK("Testing GenericClass_CreateClass via GenericClass_GetClass ({})", fmt::ptr(GenericClass_CreateClass));
+    auto* created = GenericClass_GetClass(uncached);
+    if (!created || created->klass != created || created->generic_class != uncached || uncached->cached_class != created) {
+        LOG_FAIL("GenericClass_CreateClass returned invalid class {}", fmt::ptr(created));
+    } else {
+        LOG_OK("GenericClass_CreateClass materialized {} ({})", class_get_name_const(created), fmt::ptr(created));
     }
 }
 

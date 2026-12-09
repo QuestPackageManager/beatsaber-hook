@@ -40,27 +40,27 @@
       "id": "beatsaber-hook"
     },
     "dependencies": {
-      "flamingo": {
-        "versionRange": "^1.2.1",
-        "qmod": "required"
-      },
       "libil2cpp": {
-        "versionRange": "^39.0.0",
+        "versionRange": "^39.0.1",
         "qmod": "none"
       },
-      "paper2_scotland2": {
-        "versionRange": "^4.4.0",
+      "flamingo": {
+        "versionRange": "^1.2.1",
         "qmod": "required"
       },
       "scotland2": {
         "versionRange": "^0.1.2",
         "qmod": "none"
+      },
+      "paper2_scotland2": {
+        "versionRange": "^4.4.0",
+        "qmod": "required"
       }
     },
     "devDependencies": {
       "capstone": {
-        "versionRange": "^5.0.9",
-        "qmod": "required"
+        "versionRange": "^5.0.10",
+        "qmod": "none"
       }
     },
     "dependenciesDirectory": "extern",
@@ -72,32 +72,12 @@
     }
   },
   "restoredDependencies": {
-    "capstone": {
-      "restoredVersion": "5.0.10",
-      "qpkgChecksum": "b151714a7867572f4b72b3ce504e46e35ca43682de1eeb972f33d2d32c9136fd",
+    "scotland2": {
+      "restoredVersion": "0.1.9",
+      "qpkgChecksum": "1aa400bbe4c9d7a87f81673267b422deb9005fb4cf2e03164a838eb04dd2be47",
       "restoredBinaries": [
-        "libcapstone.a"
+        "build/libsl2.so"
       ],
-      "restoredEnv": {}
-    },
-    "flamingo": {
-      "restoredVersion": "1.3.3",
-      "qpkgChecksum": "0e0e706fd3130af5930d04a264289c05ad3dde14d8a75d63de8b7d3e31f02eac",
-      "restoredBinaries": [
-        "build/libflamingo.so"
-      ],
-      "restoredEnv": {}
-    },
-    "fmt": {
-      "restoredVersion": "12.2.1",
-      "qpkgChecksum": "918012cba1ed2c388ffab91a7bf66e101d0afea8581f0aad9d971097f4217e7d",
-      "restoredBinaries": [],
-      "restoredEnv": {}
-    },
-    "libil2cpp": {
-      "restoredVersion": "39.0.1",
-      "qpkgChecksum": "d842433f7b4674588bbb10cd269914390b2c2baa4d99e99d0cb2133e997305df",
-      "restoredBinaries": [],
       "restoredEnv": {}
     },
     "paper2_scotland2": {
@@ -108,11 +88,31 @@
       ],
       "restoredEnv": {}
     },
-    "scotland2": {
-      "restoredVersion": "0.1.9",
-      "qpkgChecksum": "1aa400bbe4c9d7a87f81673267b422deb9005fb4cf2e03164a838eb04dd2be47",
+    "fmt": {
+      "restoredVersion": "12.2.1",
+      "qpkgChecksum": "918012cba1ed2c388ffab91a7bf66e101d0afea8581f0aad9d971097f4217e7d",
+      "restoredBinaries": [],
+      "restoredEnv": {}
+    },
+    "capstone": {
+      "restoredVersion": "5.0.10",
+      "qpkgChecksum": "b151714a7867572f4b72b3ce504e46e35ca43682de1eeb972f33d2d32c9136fd",
       "restoredBinaries": [
-        "build/libsl2.so"
+        "libcapstone.a"
+      ],
+      "restoredEnv": {}
+    },
+    "libil2cpp": {
+      "restoredVersion": "39.0.1",
+      "qpkgChecksum": "d842433f7b4674588bbb10cd269914390b2c2baa4d99e99d0cb2133e997305df",
+      "restoredBinaries": [],
+      "restoredEnv": {}
+    },
+    "flamingo": {
+      "restoredVersion": "1.3.3",
+      "qpkgChecksum": "0e0e706fd3130af5930d04a264289c05ad3dde14d8a75d63de8b7d3e31f02eac",
+      "restoredBinaries": [
+        "build/libflamingo.so"
       ],
       "restoredEnv": {}
     }

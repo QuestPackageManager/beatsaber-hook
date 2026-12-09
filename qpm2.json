@@ -42,7 +42,7 @@
       "qmod": "none"
     },
     "libil2cpp": {
-      "versionRange": "^39.0.0",
+      "versionRange": "^39.0.1",
       "qmod": "none"
     },
     "paper2_scotland2": {
@@ -56,8 +56,8 @@
   },
   "devDependencies": {
     "capstone": {
-      "versionRange": "^5.0.9",
-      "qmod": "required"
+      "versionRange": "^5.0.10",
+      "qmod": "none"
     }
   },
   "dependenciesDirectory": "extern",
