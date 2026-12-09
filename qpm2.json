@@ -19,7 +19,7 @@
         "qpm qmod zip test-beatsaber-hook --import mod.tests.json"
       ]
     },
-    "ndk": "^29.0.14206865",
+    "ndk": "^30.0.16248370",
     "outBinaries": [
       "build/libbeatsaber-hook.so"
     ],
@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "scotland2": {
-      "versionRange": "^0.1.2",
+      "versionRange": "^0.1.10",
       "qmod": "none"
     },
     "libil2cpp": {
