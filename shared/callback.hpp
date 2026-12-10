@@ -1,8 +1,14 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <set>
+#include <string_view>
+#include <typeinfo>
 #include <unordered_set>
 
 namespace detail {
@@ -16,6 +22,65 @@ namespace detail {
         container.size();
     };
 
+    // Full identity for a callback target: preserves the entire member-function pointer
+    // representation (e.g. 16 bytes on ARM64 Itanium ABI: address/vtable offset + this-adjustment)
+    // and distinguishes virtual member pointers from different classes that share a vtable slot.
+    struct func_identity {
+        static constexpr std::size_t max_bytes = sizeof(void (func_identity::*)());
+
+        enum class kind_t : std::uint8_t {
+            free_func,
+            member_func,
+            callable,
+        };
+
+        kind_t kind = kind_t::free_func;
+        std::array<std::byte, max_bytes> bytes{};
+        std::type_info const* type = nullptr;
+
+        template <typename F>
+        static func_identity make(kind_t kind, F const& value, std::type_info const* type = nullptr) noexcept {
+            static_assert(sizeof(F) <= max_bytes);
+            func_identity id{};
+            id.kind = kind;
+            std::memcpy(id.bytes.data(), &value, sizeof(F));
+            id.type = type;
+            return id;
+        }
+
+        bool operator==(func_identity const& other) const noexcept {
+            if (kind != other.kind || bytes != other.bytes) {
+                return false;
+            }
+            if (type == other.type) {
+                return true;
+            }
+            return type != nullptr && other.type != nullptr && *type == *other.type;
+        }
+
+        bool operator<(func_identity const& other) const noexcept {
+            if (kind != other.kind) {
+                return kind < other.kind;
+            }
+            if (bytes != other.bytes) {
+                return bytes < other.bytes;
+            }
+            if (type == other.type) {
+                return false;
+            }
+            if (type == nullptr) {
+                return true;
+            }
+            if (other.type == nullptr) {
+                return false;
+            }
+            if (*type == *other.type) {
+                return false;
+            }
+            return type->before(*other.type);
+        }
+    };
+
     template <typename T>
     struct abstract_func;
 
@@ -24,7 +89,7 @@ namespace detail {
         virtual ~abstract_func() = default;
 
         virtual void* instance() const = 0;
-        virtual void* ptr() const = 0;
+        virtual func_identity id() const = 0;
 
         virtual R operator()(TArgs... args) const noexcept = 0;
     };
@@ -37,7 +102,7 @@ namespace detail {
         func_wrapper(auto&& f) : held(std::forward<decltype(f)>(f)) {}
 
         void* instance() const override { return nullptr; }
-        void* ptr() const override { return reinterpret_cast<void*>(held); }
+        func_identity id() const override { return func_identity::make(func_identity::kind_t::free_func, held); }
 
         R operator()(TArgs... args) const noexcept override {
             if constexpr (std::is_void_v<R>) {
@@ -55,13 +120,8 @@ namespace detail {
         func_wrapper(auto&& f, T* inst) : held(std::forward<decltype(f)>(f)), _instance(inst) {}
 
         void* instance() const override { return _instance; }
-        void* ptr() const override {
-            union void_cast {
-                decltype(held) wrapper;
-                void* data;
-            };
-            void_cast d{.wrapper = held};
-            return d.data;
+        func_identity id() const override {
+            return func_identity::make(func_identity::kind_t::member_func, held, &typeid(decltype(held)));
         }
 
         R operator()(TArgs... args) const noexcept override {
@@ -84,7 +144,10 @@ namespace detail {
         func_wrapper(std::function<R(TArgs...)> f) : held(std::move(f)) {}
 
         void* instance() const override { return nullptr; }
-        void* ptr() const override { return const_cast<void*>(static_cast<void const*>(this)); }
+        func_identity id() const override {
+            void const* self = this;
+            return func_identity::make(func_identity::kind_t::callable, self);
+        }
 
         R operator()(TArgs... args) const noexcept override {
             if constexpr (std::is_void_v<R>) {
@@ -99,18 +162,19 @@ namespace detail {
 
     template <typename R, typename... TArgs>
     bool operator==(abstract_func<R(TArgs...)> const& a, abstract_func<R(TArgs...)> const& b) {
-        return a.instance() == b.instance() && a.ptr() == b.ptr();
+        return a.instance() == b.instance() && a.id() == b.id();
     }
 
     // Must order by everything operator== compares, so std::set keeps one member
     // function subscribed on several instances.
     template <typename R, typename... TArgs>
     bool operator<(abstract_func<R(TArgs...)> const& a, abstract_func<R(TArgs...)> const& b) {
-        std::less<void*> less;
-        if (a.ptr() != b.ptr()) {
-            return less(a.ptr(), b.ptr());
+        auto const a_id = a.id();
+        auto const b_id = b.id();
+        if (a_id != b_id) {
+            return a_id < b_id;
         }
-        return less(a.instance(), b.instance());
+        return std::less<void*>{}(a.instance(), b.instance());
     }
 
     template <typename T>
@@ -126,7 +190,7 @@ namespace detail {
         thin_virtual_layer(F&& f) : func(new func_wrapper<std::function<R(TArgs...)>>(std::forward<F>(f))) {}
 
         void* instance() const { return func->instance(); }
-        void* ptr() const { return func->ptr(); }
+        func_identity id() const { return func->id(); }
 
         R operator()(TArgs... args) const noexcept {
             if constexpr (std::is_void_v<R>) {
@@ -146,12 +210,25 @@ namespace detail {
     };
 }
 
+template <>
+struct std::hash<detail::func_identity> {
+    size_t operator()(detail::func_identity const& id) const noexcept {
+        size_t seed = std::hash<std::uint8_t>{}(static_cast<std::uint8_t>(id.kind));
+        auto combine = [&seed](size_t value) noexcept { seed ^= value + 0x9e3779b9 + (seed << 6) + (seed >> 2); };
+        combine(std::hash<std::string_view>{}(std::string_view(reinterpret_cast<char const*>(id.bytes.data()), id.bytes.size())));
+        if (id.type != nullptr) {
+            combine(id.type->hash_code());
+        }
+        return seed;
+    }
+};
+
 template <typename R, typename... TArgs>
 struct std::hash<detail::abstract_func<R(TArgs...)>> {
     size_t operator()(detail::abstract_func<R(TArgs...)> const& obj) const noexcept {
         auto seed = std::hash<void*>{}(obj.instance());
-        return seed ^ std::hash<void*>{}(reinterpret_cast<void*>(obj.ptr())) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
-        return seed;
+        auto const id_hash = std::hash<detail::func_identity>{}(obj.id());
+        return seed ^ (id_hash + 0x9e3779b9 + (seed << 6) + (seed >> 2));
     }
 };
 
@@ -195,13 +272,9 @@ struct basic_event_callback {
     template <typename T>
     void remove(void (T::*callback)(TArgs...)) {
         // Removal of member functions is expensive because we need to remove all member functions regardless of instance
+        auto const target_id = detail::func_identity::make(detail::func_identity::kind_t::member_func, callback, &typeid(decltype(callback)));
         for (auto itr = callbacks.begin(); itr != callbacks.end();) {
-            union void_cast {
-                decltype(callback) wrapper;
-                void* data;
-            };
-            void_cast d{.wrapper = callback};
-            if (itr->ptr() == d.data) {
+            if (itr->id() == target_id) {
                 itr = callbacks.erase(itr);
             } else {
                 ++itr;
