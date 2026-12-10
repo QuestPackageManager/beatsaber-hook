@@ -396,3 +396,115 @@ TEST(event_callback_subscriber_identity) {
         LOG_OK("event_callback keeps distinct lambdas and per-instance member callbacks, and removes only the matching one");
     }
 }
+
+struct VirtualBaseLeft {
+    int left_id = 0;
+    std::vector<int>* left_log = nullptr;
+    virtual ~VirtualBaseLeft() = default;
+    virtual void on_left(int value) { left_log->push_back(left_id * 100 + value); }
+};
+
+struct VirtualBaseRight {
+    int right_id = 0;
+    std::vector<int>* right_log = nullptr;
+    virtual ~VirtualBaseRight() = default;
+    virtual void on_right(int value) { right_log->push_back(right_id * 100 + value); }
+};
+
+struct MiDerived : VirtualBaseLeft, VirtualBaseRight {
+    void on_left(int value) override { left_log->push_back(left_id * 100 + value); }
+    void on_right(int value) override { right_log->push_back(right_id * 100 + value); }
+};
+
+struct UnrelatedVirtualA {
+    std::vector<int>* log = nullptr;
+    virtual ~UnrelatedVirtualA() = default;
+    virtual void on_event(int value) { log->push_back(1000 + value); }
+};
+
+struct UnrelatedVirtualB {
+    std::vector<int>* log = nullptr;
+    virtual ~UnrelatedVirtualB() = default;
+    virtual void on_event(int value) { log->push_back(2000 + value); }
+};
+
+template <template <typename...> typename C>
+static bool check_virtual_and_mi_pmf_identity(char const* container) {
+    std::vector<int> log;
+    auto sorted_log = [&log]() {
+        auto copy = log;
+        std::sort(copy.begin(), copy.end());
+        return copy;
+    };
+
+    // Multiple inheritance: on_left and on_right share the same vtable slot offset
+    // and differ only in the pointer-to-member-function this-adjustment word.
+    {
+        basic_event_callback<C, int> cb;
+        MiDerived d;
+        d.left_id = 1;
+        d.left_log = &log;
+        d.right_id = 2;
+        d.right_log = &log;
+
+        cb.add(&MiDerived::on_left, &d);
+        cb.add(&MiDerived::on_right, &d);
+        cb.invoke(5);
+        if (cb.size() != 2 || sorted_log() != std::vector<int>{105, 205}) {
+            LOG_FAIL("{}: MI virtual member functions collided: size={}, calls={}", container, cb.size(), log.size());
+            return false;
+        }
+
+        log.clear();
+        cb.remove(&MiDerived::on_left);
+        cb.invoke(6);
+        if (cb.size() != 1 || log != std::vector<int>{206}) {
+            LOG_FAIL("{}: remove(&MiDerived::on_left) affected on_right: size={}, calls={}", container, cb.size(), log.size());
+            return false;
+        }
+
+        log.clear();
+        cb -= {&MiDerived::on_right, &d};
+        cb.invoke(7);
+        if (cb.size() != 0 || !log.empty()) {
+            LOG_FAIL("{}: -= on_right failed: size={}", container, cb.size());
+            return false;
+        }
+    }
+
+    // Distinct polymorphic classes whose virtual methods occupy the same vtable slot:
+    // removing one class's method must not remove the other class's subscription.
+    {
+        log.clear();
+        basic_event_callback<C, int> cb;
+        UnrelatedVirtualA a;
+        a.log = &log;
+        UnrelatedVirtualB b;
+        b.log = &log;
+
+        cb.add(&UnrelatedVirtualA::on_event, &a);
+        cb.add(&UnrelatedVirtualB::on_event, &b);
+        cb.invoke(3);
+        if (cb.size() != 2 || sorted_log() != std::vector<int>{1003, 2003}) {
+            LOG_FAIL("{}: unrelated virtual member functions collided: size={}, calls={}", container, cb.size(), log.size());
+            return false;
+        }
+
+        log.clear();
+        cb.remove(&UnrelatedVirtualA::on_event);
+        cb.invoke(4);
+        if (cb.size() != 1 || log != std::vector<int>{2004}) {
+            LOG_FAIL("{}: remove(&UnrelatedVirtualA::on_event) removed B: size={}, calls={}", container, cb.size(), log.size());
+            return false;
+        }
+    }
+
+    return true;
+}
+
+TEST(event_callback_virtual_mi_pmf_identity) {
+    if (check_virtual_and_mi_pmf_identity<std::set>("event_callback") &&
+        check_virtual_and_mi_pmf_identity<std::unordered_set>("unordered_event_callback")) {
+        LOG_OK("event_callback preserves full PMF identity for virtual and multiple-inheritance member functions");
+    }
+}
