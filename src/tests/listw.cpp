@@ -180,6 +180,54 @@ TEST(listw) {
         std::span<int const> converted_const_span = const_arr;
         LOG_OK("Converted const ListW to std::span<const>, size -> {}", converted_const_span.size());
 
+        // Regression tests: signed/unsigned wraparound in copy_to and erase_range, plus erase(value)/emplace_back
+        {
+            ListW<int> bounds_list(std::vector<int>{10, 20, 30});
+            bounds_list.emplace_back(40);
+            if (!bounds_list.erase(20) || bounds_list.erase(999) || bounds_list.size() != 3) {
+                LOG_FAIL("ListW emplace_back/erase(value) failed: size={}", bounds_list.size());
+                return;
+            }
+
+            std::array<int, 4> dst = {0, 0, 0, 0};
+            bool threw_neg_copy = false;
+            try {
+                bounds_list.copy_to(dst, -1);
+            } catch (i2c::trace_exception const&) {
+                threw_neg_copy = true;
+            }
+            if (!threw_neg_copy) {
+                LOG_FAIL("ListW::copy_to did not reject negative index");
+                return;
+            }
+
+            bool threw_oob_erase = false;
+            try {
+                bounds_list.erase_range(5, 2);
+            } catch (i2c::trace_exception const&) {
+                threw_oob_erase = true;
+            }
+            if (!threw_oob_erase || bounds_list.size() != 3) {
+                LOG_FAIL("ListW::erase_range did not reject index > size() safely: threw={}, size={}", threw_oob_erase, bounds_list.size());
+                return;
+            }
+
+            // Reference-type erase_range with index > size() must also throw without corrupting the backing array
+            ListW<StringW> ref_list(std::vector<StringW::ptr>{static_cast<StringW::ptr>(StringW("a")), static_cast<StringW::ptr>(StringW("b"))});
+            bool threw_ref_oob = false;
+            try {
+                ref_list.erase_range(5, 3);
+            } catch (i2c::trace_exception const&) {
+                threw_ref_oob = true;
+            }
+            if (!threw_ref_oob || ref_list.size() != 2) {
+                LOG_FAIL("ListW<StringW>::erase_range did not reject index > size(): threw={}, size={}", threw_ref_oob, ref_list.size());
+                return;
+            }
+
+            LOG_OK("ListW bounds checks (copy_to negative index, erase_range index > size) and emplace_back/erase passed");
+        }
+
     } catch (std::exception const& e) {
         LOG_FAIL("ListW test failed: {}", e.what());
     }

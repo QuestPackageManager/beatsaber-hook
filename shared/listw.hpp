@@ -219,7 +219,8 @@ struct ListW {
     bool contains(const_reference item) const { return find(item) != end(); }
 
     void copy_to(std::span<value> destination, int index) const {
-        if (index + size() > destination.size()) {
+        if (index < 0 || static_cast<std::size_t>(index) > destination.size() ||
+            size() > destination.size() - static_cast<std::size_t>(index)) {
             throw i2c::trace_exception("Destination span is too short for copy");
         }
         std::copy(begin(), end(), std::next(destination.begin(), index));
@@ -269,10 +270,10 @@ struct ListW {
     void emplace_back(TArgs&&... args) {
         val->_version++;
         ensure_capacity(size() + 1);
-        if constexpr (requires { std::remove_pointer_t<value>::New_ctor(std::forward(args)...); }) {
-            *end() = std::remove_pointer_t<value>::New_ctor(std::forward(args)...);
+        if constexpr (requires { std::remove_pointer_t<value>::New_ctor(std::forward<TArgs>(args)...); }) {
+            *end() = std::remove_pointer_t<value>::New_ctor(std::forward<TArgs>(args)...);
         } else {
-            std::construct_at<value>(end(), std::forward(args)...);
+            std::construct_at<value>(end(), std::forward<TArgs>(args)...);
         }
         val->_size += 1;
     }
@@ -282,7 +283,7 @@ struct ListW {
         if (index < 0) {
             return false;
         }
-        erase_at(index.value());
+        erase_at(static_cast<il2cpp_array_size_t>(index));
         return true;
     }
 
@@ -305,23 +306,25 @@ struct ListW {
         if (index < 0) {
             throw i2c::trace_exception("First index of erased range is less than 0");
         }
-        if (size() - index < count) {
+        auto const uindex = static_cast<il2cpp_array_size_t>(index);
+        auto const ucount = static_cast<il2cpp_array_size_t>(count);
+        if (uindex > size() || size() - uindex < ucount) {
             throw i2c::trace_exception("Erased range is too large");
         }
         val->_version++;
-        if (index < size()) {
-            std::copy(begin() + index + count, end(), begin() + index);
+        if (uindex + ucount < size()) {
+            std::copy(begin() + uindex + ucount, end(), begin() + uindex);
         }
         val->_size -= count;
         if constexpr (i2c::type_check::ref_type<T>) {
-            std::fill(end(), end() + count, T{});
+            std::fill(end(), end() + ucount, T{});
         }
     }
 
     /// @brief Adds a collection to the end of the list.
     void insert_range(auto&& range_begin, auto&& range_end) {
         auto range_size = std::distance(range_begin, range_end);
-        if (range_size == 0) {
+        if (range_size <= 0) {
             return;
         }
         ensure_capacity(size() + range_size);
@@ -329,7 +332,12 @@ struct ListW {
         val->_size += range_size;
         val->_version++;
     }
-    void insert_range(auto&& begin, int count) { insert_range(begin, begin + count); }
+    void insert_range(auto&& begin, int count) {
+        if (count <= 0) {
+            return;
+        }
+        insert_range(begin, begin + count);
+    }
     void insert_range(i2c::view<T> span) { insert_range(span.begin(), span.end()); }
 
     /// @brief Provides a reference span of the held data within this list. The span should NOT outlive this instance.
