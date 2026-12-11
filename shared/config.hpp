@@ -21,6 +21,8 @@ namespace i2c {
 #endif
 
 #define BS_HOOK_HIDDEN __attribute__((visibility("hidden")))
+// beatsaber-hook is built with hidden visibility; mark declarations that form its exported API
+#define BS_HOOK_EXPORT __attribute__((visibility("default")))
 #define BS_HOOK_ALWAYS_INLINE __attribute__((alwaysinline))
 #define BS_HOOK_NO_RETURN __attribute__((noreturn))
 #define BS_HOOK_DLOPEN __attribute__((constructor))

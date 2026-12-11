@@ -7,15 +7,15 @@
 namespace i2c::detail {
     /// @brief Adds to the reference count of an address. If the address does not exist, initializes a new entry for it to 1.
     /// @param addr The address to add.
-    void add_count(void* addr);
+    BS_HOOK_EXPORT void add_count(void* addr);
     /// @brief Decreases the reference count of an address. If the address has 1 or fewer references, erases it.
     /// @param addr The address to decrease.
     /// @return True only when this call removes the final reference, decided under the same lock as the decrement.
-    bool remove_count(void* addr);
+    BS_HOOK_EXPORT bool remove_count(void* addr);
     /// @brief Gets the reference count of an address, or 0 if no such address exists.
     /// @param addr The address to get the count of.
     /// @return The reference count of the provided address.
-    size_t get_count(void* addr);
+    BS_HOOK_EXPORT size_t get_count(void* addr);
 
     /// @brief Represents a smart pointer that has a reference count, which does NOT destroy the held instance on refcount reaching 0.
     /// @tparam T The type to wrap as a pointer.

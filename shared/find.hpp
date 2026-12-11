@@ -126,13 +126,13 @@ namespace i2c {
     };
 
     // Finds a class based on the find_class_info. (Cached)
-    Il2CppClass* find_class(find_class_info const& info) noexcept;
+    BS_HOOK_EXPORT Il2CppClass* find_class(find_class_info const& info) noexcept;
     // Finds a method in the given class, based on the find_method_info. (Cached)
-    MethodInfo const* find_method(find_class_info const& class_info, find_method_info const& info) noexcept;
+    BS_HOOK_EXPORT MethodInfo const* find_method(find_class_info const& class_info, find_method_info const& info) noexcept;
     // Finds a property in the given class, based on the find_property_info. (Cached)
-    PropertyInfo const* find_property(find_class_info const& class_info, find_property_info const& info) noexcept;
+    BS_HOOK_EXPORT PropertyInfo const* find_property(find_class_info const& class_info, find_property_info const& info) noexcept;
     // Finds a field in the given class, based on the find_field_info. (Cached)
-    FieldInfo* find_field(find_class_info const& class_info, find_field_info const& info) noexcept;
+    BS_HOOK_EXPORT FieldInfo* find_field(find_class_info const& class_info, find_field_info const& info) noexcept;
 
     // Forces API functions to find the class of a C# object at runtime, instead of using the C++ type.
     constexpr Il2CppObject* dynamic(i2c::type_check::ptr_ref_type auto& instance) {
