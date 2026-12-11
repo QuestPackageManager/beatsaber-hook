@@ -70,7 +70,7 @@ function(shared_setup TARGET)
     # Link necessary Android libraries
     target_link_libraries(${TARGET} PRIVATE -llog)
     # Only export beatsaber-hook's API, not statically linked libraries (capstone, libc++)
-    target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,ALL)
+    # target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,ALL)
 
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
