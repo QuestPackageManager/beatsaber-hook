@@ -7,9 +7,9 @@
 #include "flamingo/target-data.hpp"
 
 namespace cs {
-    csh get_handle();
+    BS_HOOK_EXPORT csh get_handle();
 
-    uint32_t* readb(uint32_t const* addr);
+    BS_HOOK_EXPORT uint32_t* readb(uint32_t const* addr);
 
     template <arm64_insn... Args>
     constexpr bool insn_match(cs_insn* insn) {
@@ -256,7 +256,7 @@ namespace cs {
         return (decltype(match(insn))) std::nullopt;
     }
 
-    std::optional<uint32_t*> bl_conv(cs_insn* insn);
+    BS_HOOK_EXPORT std::optional<uint32_t*> bl_conv(cs_insn* insn);
 
     template <uint32_t NToRetOn, bool IncludeR = false, int RetCount = -1, size_t SzBytes = 4096>
     requires((NToRetOn >= 1 && (SzBytes % 4) == 0))
@@ -271,7 +271,7 @@ namespace cs {
         });
     }
 
-    std::optional<uint32_t*> b_conv(cs_insn* insn);
+    BS_HOOK_EXPORT std::optional<uint32_t*> b_conv(cs_insn* insn);
 
     template <uint32_t NToRetOn, bool IncludeR = false, int RetCount = -1, size_t SzBytes = 4096>
     requires((NToRetOn >= 1 && (SzBytes % 4) == 0))
@@ -286,7 +286,7 @@ namespace cs {
         });
     }
 
-    std::optional<std::tuple<uint32_t*, arm64_reg, uint32_t*>> pc_rel_conv(cs_insn* insn);
+    BS_HOOK_EXPORT std::optional<std::tuple<uint32_t*, arm64_reg, uint32_t*>> pc_rel_conv(cs_insn* insn);
 
     template <uint32_t NToRetOn, int RetCount = -1, size_t SzBytes = 4096>
     requires((NToRetOn >= 1 && (SzBytes % 4) == 0))
@@ -297,7 +297,7 @@ namespace cs {
         });
     }
 
-    std::optional<std::tuple<uint32_t*, arm64_reg, int64_t>> reg_match_conv(cs_insn* match, arm64_reg to_match);
+    BS_HOOK_EXPORT std::optional<std::tuple<uint32_t*, arm64_reg, int64_t>> reg_match_conv(cs_insn* match, arm64_reg to_match);
 
     template <uint32_t NToRetOn, int RetCount = -1, size_t SzBytes = 4096>
     requires((NToRetOn >= 1 && (SzBytes % 4) == 0))

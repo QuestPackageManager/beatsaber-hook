@@ -3,7 +3,7 @@
   "config": {
     "configVersion": "2.0.0",
     "id": "beatsaber-hook",
-    "version": "9.4.3",
+    "version": "10.0.0",
     "additionalData": {
       "description": "",
       "author": "",
@@ -40,17 +40,17 @@
       "id": "beatsaber-hook"
     },
     "dependencies": {
-      "scotland2": {
-        "versionRange": "^0.1.10",
-        "qmod": "none"
+      "paper2_scotland2": {
+        "versionRange": "^4.4.0",
+        "qmod": "required"
       },
       "flamingo": {
         "versionRange": "^1.2.1",
         "qmod": "required"
       },
-      "paper2_scotland2": {
-        "versionRange": "^4.4.0",
-        "qmod": "required"
+      "scotland2": {
+        "versionRange": "^0.1.10",
+        "qmod": "none"
       },
       "libil2cpp": {
         "versionRange": "^39.0.1",
@@ -72,12 +72,6 @@
     }
   },
   "restoredDependencies": {
-    "fmt": {
-      "restoredVersion": "12.2.1",
-      "qpkgChecksum": "918012cba1ed2c388ffab91a7bf66e101d0afea8581f0aad9d971097f4217e7d",
-      "restoredBinaries": [],
-      "restoredEnv": {}
-    },
     "paper2_scotland2": {
       "restoredVersion": "4.8.1",
       "qpkgChecksum": "da6439e3f0f09384cdcf95ee5329ad990ae8d0f96b0e661b093231a955b21f75",
@@ -86,12 +80,24 @@
       ],
       "restoredEnv": {}
     },
-    "capstone": {
-      "restoredVersion": "5.0.10",
-      "qpkgChecksum": "b151714a7867572f4b72b3ce504e46e35ca43682de1eeb972f33d2d32c9136fd",
+    "fmt": {
+      "restoredVersion": "12.2.1",
+      "qpkgChecksum": "918012cba1ed2c388ffab91a7bf66e101d0afea8581f0aad9d971097f4217e7d",
+      "restoredBinaries": [],
+      "restoredEnv": {}
+    },
+    "scotland2": {
+      "restoredVersion": "0.1.10",
+      "qpkgChecksum": "3588cd163e5cf7c6dd00e2a09d314fe0fd91f1224c47c27d79a5a7ba636804dd",
       "restoredBinaries": [
-        "libcapstone.a"
+        "build/libsl2.so"
       ],
+      "restoredEnv": {}
+    },
+    "libil2cpp": {
+      "restoredVersion": "39.0.1",
+      "qpkgChecksum": "d842433f7b4674588bbb10cd269914390b2c2baa4d99e99d0cb2133e997305df",
+      "restoredBinaries": [],
       "restoredEnv": {}
     },
     "flamingo": {
@@ -102,17 +108,11 @@
       ],
       "restoredEnv": {}
     },
-    "libil2cpp": {
-      "restoredVersion": "39.0.1",
-      "qpkgChecksum": "d842433f7b4674588bbb10cd269914390b2c2baa4d99e99d0cb2133e997305df",
-      "restoredBinaries": [],
-      "restoredEnv": {}
-    },
-    "scotland2": {
-      "restoredVersion": "0.1.10",
-      "qpkgChecksum": "3588cd163e5cf7c6dd00e2a09d314fe0fd91f1224c47c27d79a5a7ba636804dd",
+    "capstone": {
+      "restoredVersion": "5.0.10",
+      "qpkgChecksum": "b151714a7867572f4b72b3ce504e46e35ca43682de1eeb972f33d2d32c9136fd",
       "restoredBinaries": [
-        "build/libsl2.so"
+        "libcapstone.a"
       ],
       "restoredEnv": {}
     }

@@ -70,7 +70,7 @@ function(shared_setup TARGET)
     # Link necessary Android libraries
     target_link_libraries(${TARGET} PRIVATE -llog)
     # Only export beatsaber-hook's API, not statically linked libraries (capstone, libc++)
-    # target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,ALL)
+    target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,ALL)
 
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
@@ -98,6 +98,8 @@ target_sources(${COMPILE_ID} PRIVATE ${IL2CPP_METADATA_DESERIALIZATION})
 set_source_files_properties(${IL2CPP_METADATA_DESERIALIZATION} PROPERTIES COMPILE_OPTIONS "-fvisibility=hidden;-w")
 
 shared_setup(${COMPILE_ID})
+# Export only declarations marked BS_HOOK_EXPORT
+set_target_properties(${COMPILE_ID} PROPERTIES C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
 
 # Create test target
 set(TEST_ID test-${COMPILE_ID})

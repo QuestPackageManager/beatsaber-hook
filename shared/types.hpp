@@ -29,37 +29,37 @@ namespace i2c {
     };
 
     // Returns the first matching class from the given namespace and type_name by searching through all assemblies that are loaded. (Cached)
-    Il2CppClass* get_class_from_name(std::string_view namespaze, std::string_view type_name) noexcept;
+    BS_HOOK_EXPORT Il2CppClass* get_class_from_name(std::string_view namespaze, std::string_view type_name) noexcept;
 
     // Gets the System.Type Il2CppObject* (actually an Il2CppReflectionType*) for an Il2CppClass*
-    Il2CppReflectionType* get_system_type(Il2CppClass const* klass) noexcept;
-    Il2CppReflectionType* get_system_type(Il2CppType const* type) noexcept;
+    BS_HOOK_EXPORT Il2CppReflectionType* get_system_type(Il2CppClass const* klass) noexcept;
+    BS_HOOK_EXPORT Il2CppReflectionType* get_system_type(Il2CppType const* type) noexcept;
 
     // Function made by zoller27osu, modified by Sc2ad
-    Il2CppClass* make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args);
+    BS_HOOK_EXPORT Il2CppClass* make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args);
 
     // Gets the standard class name of an Il2CppClass*
-    std::string class_standard_name(Il2CppClass const* klass, bool generics = true);
+    BS_HOOK_EXPORT std::string class_standard_name(Il2CppClass const* klass, bool generics = true);
 
     // Gets a C# name of a type
-    char const* type_simple_name(Il2CppType const* type);
+    BS_HOOK_EXPORT char const* type_simple_name(Il2CppType const* type);
 
     // Returns if a type can be converted to another, optionally ignoring byrefs if not as args
-    bool is_convertible_from(Il2CppType const* to, Il2CppType const* from, bool args = false);
+    BS_HOOK_EXPORT bool is_convertible_from(Il2CppType const* to, Il2CppType const* from, bool args = false);
 
     enum struct match { none, convertible, exact };
 
     // Checks if all given parameters can be converted to the parameters of a method
-    match param_match(MethodInfo const* method, i2c::view<Il2CppClass const*> gen_types, i2c::view<Il2CppType const*> arg_types);
+    BS_HOOK_EXPORT match param_match(MethodInfo const* method, i2c::view<Il2CppClass const*> gen_types, i2c::view<Il2CppType const*> arg_types);
 
     // Instantiates a generic MethodInfo* from the provided Il2CppClasses
-    MethodInfo const* make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types);
+    BS_HOOK_EXPORT MethodInfo const* make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types);
 
     /// @brief Manually creates an instance of the provided Il2CppClass*. Must be freed using gc_free_specific!
     /// The created instance's type initializer will NOT execute on another thread! Be warned!
     /// @param klass The Il2CppClass* to create an instance of.
     /// @return The created instance, or nullptr if it failed for any reason.
-    Il2CppObject* create_manual(Il2CppClass const* klass);
+    BS_HOOK_EXPORT Il2CppObject* create_manual(Il2CppClass const* klass);
 
     namespace type_markers {
         template <typename T>

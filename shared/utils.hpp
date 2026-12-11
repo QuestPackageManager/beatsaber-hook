@@ -88,9 +88,9 @@ namespace i2c {
     };
 
     // Restores an existing stringstream to a newly created state.
-    void reset_ss(std::stringstream& ss);
+    BS_HOOK_EXPORT void reset_ss(std::stringstream& ss);
     // Prints the given number of "tabs" as spaces to the given output stream.
-    void tabs(std::ostream& os, int tabs, int spacesPerTab = 2);
+    BS_HOOK_EXPORT void tabs(std::ostream& os, int tabs, int spacesPerTab = 2);
 
     // Whether U is ABI-equivalent to T: same representation, no value transformation, so a container of U
     // can be reinterpreted element-wise as a container of T. True by default only for identical types.
@@ -170,24 +170,24 @@ using method_ptr_t = TRet (T::*)(TArgs...);
 
 // Creates all directories for a provided file path
 // Ex: /sdcard/Android/data/something/files/libs/
-int mkpath(std::string_view file_path);
+BS_HOOK_EXPORT int mkpath(std::string_view file_path);
 // Reads all of the text of a file at the given filename. If the file does not exist, returns an empty string.
-std::string readfile(std::string_view filename);
+BS_HOOK_EXPORT std::string readfile(std::string_view filename);
 // Reads all bytes from the provided file at the given filename. If the file does not exist, returns an empty vector.
-std::vector<char> readbytes(std::string_view filename);
+BS_HOOK_EXPORT std::vector<char> readbytes(std::string_view filename);
 // Writes all of the text to a file at the given filename. Returns true on success, false otherwise
-bool writefile(std::string_view filename, std::string_view text);
+BS_HOOK_EXPORT bool writefile(std::string_view filename, std::string_view text);
 // Deletes a file at the given filename. Returns true on success, false otherwise
-bool deletefile(std::string_view filename);
+BS_HOOK_EXPORT bool deletefile(std::string_view filename);
 // Returns if a file exists and can be written to / read from
-bool fileexists(std::string_view filename);
+BS_HOOK_EXPORT bool fileexists(std::string_view filename);
 // Returns if a directory exists and can be written to / read from
-bool direxists(std::string_view dirname);
+BS_HOOK_EXPORT bool direxists(std::string_view dirname);
 
 /// @brief Returns a path to the persistent data directory for ID.
 /// @param id The id to find a path for.
 /// @return The path to the directory.
-std::string get_data_dir(std::string_view id);
+BS_HOOK_EXPORT std::string get_data_dir(std::string_view id);
 
 /// @brief Returns a path to the persistent data directory for the provided const ModInfo&.
 /// @param info The const ModInfo& to find a path for.
@@ -199,7 +199,7 @@ inline std::string get_data_dir(modloader::ModInfo const& info) {
 /// @brief Returns a path to the persistent configuration file for ID.
 /// @param id The id to find a path for.
 /// @return The path to the config.
-std::string get_config_path(std::string_view id);
+BS_HOOK_EXPORT std::string get_config_path(std::string_view id);
 
 /// @brief Returns a path to the persistent configuration file for the provided const ModInfo&.
 /// @param info The const ModInfo& to find a path for.

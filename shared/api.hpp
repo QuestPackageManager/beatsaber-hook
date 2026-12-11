@@ -20,7 +20,7 @@
 typedef std::vector<Il2CppAssembly const*> Il2CppAssemblyVector;
 
 #define API_FUNC(rt, name, ...) \
-    extern rt (*name) __VA_ARGS__;
+    extern BS_HOOK_EXPORT rt (*name) __VA_ARGS__;
 
 // A (once) class which contains all available il2cpp functions
 // Created by zoller27osu
@@ -369,48 +369,48 @@ namespace i2c::functions {
 #if defined(UNITY_2019) || defined(UNITY_2021)
     API_FUNC(Il2CppAssemblyVector*, Assembly_GetAllAssemblies, ());
 #endif
-    extern bool has_gc_funcs;
+    extern BS_HOOK_EXPORT bool has_gc_funcs;
 
     // You must i2c::functions::free the char* when you are done with it
-    extern char* Type_GetName(Il2CppType const* type, Il2CppTypeNameFormat format);
-    extern void const* s_GlobalMetadata;
-    extern Il2CppGlobalMetadataHeader const* s_GlobalMetadataHeader;
-    extern Il2CppMetadataRegistration const* s_Il2CppMetadataRegistration;
+    extern BS_HOOK_EXPORT char* Type_GetName(Il2CppType const* type, Il2CppTypeNameFormat format);
+    extern BS_HOOK_EXPORT void const* s_GlobalMetadata;
+    extern BS_HOOK_EXPORT Il2CppGlobalMetadataHeader const* s_GlobalMetadataHeader;
+    extern BS_HOOK_EXPORT Il2CppMetadataRegistration const* s_Il2CppMetadataRegistration;
 
-    extern Il2CppDefaults const* defaults;
-    extern void find_il2cpp_defaults(Paper::LoggerContext const& logger);
+    extern BS_HOOK_EXPORT Il2CppDefaults const* defaults;
+    extern BS_HOOK_EXPORT void find_il2cpp_defaults(Paper::LoggerContext const& logger);
 
 #if !defined(UNITY_2019) && !defined(UNITY_2021)
-    extern Il2CppAssemblyVector* s_Assemblies;
-    extern void find_s_Assemblies(Paper::LoggerContext const& logger);
+    extern BS_HOOK_EXPORT Il2CppAssemblyVector* s_Assemblies;
+    extern BS_HOOK_EXPORT void find_s_Assemblies(Paper::LoggerContext const& logger);
 #endif
 
     // must be done on-demand because the pointers aren't necessarily correct at the time of il2cpp_functions::Init
-    void CheckS_GlobalMetadata();
+    BS_HOOK_EXPORT void CheckS_GlobalMetadata();
 
     // COPIES OF FREQUENTLY INLINED NON-API LIBIL2CPP FUNCTIONS:
-    char const* MetadataCache_GetStringFromIndex(StringIndex index);
-    Il2CppTypeDefinition const* MetadataCache_GetTypeDefinitionFromIndex(TypeDefinitionIndex index);
+    BS_HOOK_EXPORT char const* MetadataCache_GetStringFromIndex(StringIndex index);
+    BS_HOOK_EXPORT Il2CppTypeDefinition const* MetadataCache_GetTypeDefinitionFromIndex(TypeDefinitionIndex index);
     // Unity's handle for a type definition; MetadataCache_GetTypeDefinitionFromIndex returns a decoded copy instead
-    Il2CppMetadataTypeHandle MetadataCache_GetTypeHandleFromIndex(TypeDefinitionIndex index);
-    TypeDefinitionIndex MetadataCache_GetExportedTypeFromIndex(TypeDefinitionIndex index);
-    Il2CppGenericContainer const* MetadataCache_GetGenericContainerFromIndex(GenericContainerIndex index);
-    Il2CppGenericParameter const* MetadataCache_GetGenericParameterFromIndex(GenericParameterIndex index);
-    Il2CppClass* MetadataCache_GetNestedTypeFromIndex(NestedTypeIndex index);
-    TypeDefinitionIndex MetadataCache_GetIndexForTypeDefinition(Il2CppClass const* typeDefinition);
-    TypeDefinitionIndex MetadataCache_GetIndexForTypeDefinition(Il2CppTypeDefinition const* typeDefinition);
-    GenericParameterIndex MetadataCache_GetGenericParameterIndexFromParameter(Il2CppMetadataGenericParameterHandle handle);
-    Il2CppTypeDefinition const* MetadataCache_GetTypeDefinition(Il2CppClass* klass);
-    GenericParameterIndex MetadataCache_GetGenericContainerIndex(Il2CppClass* klass);
+    BS_HOOK_EXPORT Il2CppMetadataTypeHandle MetadataCache_GetTypeHandleFromIndex(TypeDefinitionIndex index);
+    BS_HOOK_EXPORT TypeDefinitionIndex MetadataCache_GetExportedTypeFromIndex(TypeDefinitionIndex index);
+    BS_HOOK_EXPORT Il2CppGenericContainer const* MetadataCache_GetGenericContainerFromIndex(GenericContainerIndex index);
+    BS_HOOK_EXPORT Il2CppGenericParameter const* MetadataCache_GetGenericParameterFromIndex(GenericParameterIndex index);
+    BS_HOOK_EXPORT Il2CppClass* MetadataCache_GetNestedTypeFromIndex(NestedTypeIndex index);
+    BS_HOOK_EXPORT TypeDefinitionIndex MetadataCache_GetIndexForTypeDefinition(Il2CppClass const* typeDefinition);
+    BS_HOOK_EXPORT TypeDefinitionIndex MetadataCache_GetIndexForTypeDefinition(Il2CppTypeDefinition const* typeDefinition);
+    BS_HOOK_EXPORT GenericParameterIndex MetadataCache_GetGenericParameterIndexFromParameter(Il2CppMetadataGenericParameterHandle handle);
+    BS_HOOK_EXPORT Il2CppTypeDefinition const* MetadataCache_GetTypeDefinition(Il2CppClass* klass);
+    BS_HOOK_EXPORT GenericParameterIndex MetadataCache_GetGenericContainerIndex(Il2CppClass* klass);
 
 #if !defined(UNITY_2019) && !defined(UNITY_2021)
-    Il2CppAssemblyVector* Assembly_GetAllAssemblies();
+    BS_HOOK_EXPORT Il2CppAssemblyVector* Assembly_GetAllAssemblies();
 #endif
 
     // Whether all of the il2cpp functions have been initialized or not
-    extern bool initialized;
+    extern BS_HOOK_EXPORT bool initialized;
     // Initializes all of the IL2CPP functions via dlopen and dlsym for use.
-    void initialize() noexcept;
+    BS_HOOK_EXPORT void initialize() noexcept;
 }
 
 #undef API_FUNC
@@ -426,27 +426,27 @@ namespace i2c {
     /// This function fallsback to calloc if no GC_Alloc or GC_Free implementations are found via xref/sigscan.
     /// @param sz The size to allocate an instance of.
     /// @return The allocated instance.
-    [[nodiscard]] void* gc_alloc_specific(size_t sz) noexcept;
+    [[nodiscard]] BS_HOOK_EXPORT void* gc_alloc_specific(size_t sz) noexcept;
 
     /// @brief Deletes the provided allocated instance from the gc_alloc_specific function defined here.
     /// Other pointers will cause undefined behavior.
     /// This function will call GC_free if there is both a GC_Alloc and GC_Free implementation available, free otherwise.
     /// @param sz The pointer to free explicitly.
     /// @return The allocated instance.
-    void gc_free_specific(void* ptr) noexcept;
+    BS_HOOK_EXPORT void gc_free_specific(void* ptr) noexcept;
 
     /// @brief Reallocation implementation is equivalent to: alloc + free
     /// @param ptr The pointer to resize.
     /// @param new_size The new size of the memory.
     /// @return The resized instance.
-    [[nodiscard]] void* gc_realloc_specific(void* ptr, size_t new_size) noexcept;
+    [[nodiscard]] BS_HOOK_EXPORT void* gc_realloc_specific(void* ptr, size_t new_size) noexcept;
 
     /// @brief EXTREMEMLY UNSAFE ALLOCATION! THIS SHOULD BE AVOIDED UNLESS YOU KNOW WHAT YOU ARE DOING!
     /// This function allocates a GC-able object of the size provided by manipulating an existing Il2CppClass' instance_size.
     /// This is VERY DANGEROUS (and NOT THREAD SAFE!) and may cause all sorts of race conditions. Use at your own risk.
     /// @param size The size to allocate the unsafe object with.
     /// @return The returned GC-allocated instance.
-    [[deprecated("DO NOT USE")]] void* __allocate_unsafe(std::size_t size) noexcept;
+    [[deprecated("DO NOT USE")]] BS_HOOK_EXPORT void* __allocate_unsafe(std::size_t size) noexcept;
 
     /// @brief Resolves the provided icall, returning an i2c::result so failures can be handled without throwing.
     /// Icall resolution commonly happens during static initialization (e.g. generated codegen), where an uncaught

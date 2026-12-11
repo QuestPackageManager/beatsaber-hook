@@ -7,11 +7,11 @@ struct Il2CppException;
 
 namespace i2c {
     // Returns a legible string from an Il2CppException*
-    std::string exception_to_string(Il2CppException const* ex) noexcept;
+    BS_HOOK_EXPORT std::string exception_to_string(Il2CppException const* ex) noexcept;
 
-    size_t capture_backtrace(void** buffer, uint16_t max, uint16_t skip = 0);
+    BS_HOOK_EXPORT size_t capture_backtrace(void** buffer, uint16_t max, uint16_t skip = 0);
 
-    struct trace_exception : std::runtime_error {
+    struct BS_HOOK_EXPORT trace_exception : std::runtime_error {
         constexpr static uint16_t STACK_TRACE_SIZE = 256;
 
         void* stacktrace_buffer[STACK_TRACE_SIZE];
