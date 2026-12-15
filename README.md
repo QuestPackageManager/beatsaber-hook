@@ -64,6 +64,17 @@ if (!result.has_value()) {
 
 Note that `std::optional<T>` is **not** interchangeable with `i2c::result<T>` here — this family only recognizes plain-`T` (throwing) or `i2c::result<T>` (expected) as the template argument.
 
+### `noexcept` and the exported ABI
+
+Every function `libbeatsaber-hook.so` exports is `noexcept`. A failure in an exported function comes back in band: as an `i2c::result<T>`, or as a logged sentinel value (`nullptr` / `false` / empty). No exception crosses the library boundary in either direction.
+
+The throwing half of the API is therefore header-only: it is instantiated inside your mod, so its throw and its `catch` are your DSO's own code. Those functions throw only exception types that have a single definition in the process — `i2c::trace_exception` and the libc++abi types it can derive from (`std::runtime_error`, `std::bad_alloc`, `std::out_of_range`, ...) — never libc++- or header-only-library types such as `std::bad_optional_access` or `utf8::exception`, whose typeinfo is duplicated per DSO and which therefore cannot be caught by type across a `.so` boundary. See the contract at the top of `shared/exceptions.hpp`.
+
+Two consequences when you add to the library, and the same rules if you export symbols from your own mod:
+
+- A throwing path in an exported function must return an error instead. `i2c::value_or_throw` does the reverse (a `noexcept` `i2c::result<T>` core plus a thin throwing wrapper), e.g. `i2c::strs::try_strappend` is the exported `noexcept` form and `i2c::strs::strappend` the throwing wrapper.
+- `noexcept` means an unexpected throw is a `std::terminate` instead of a propagate. The only throws left inside a `noexcept` function are allocation failures and `std::mutex`/`std::thread` system errors.
+
 ## ABI and symbol visibility
 
 beatsaber-hook hides symbols from its statically linked libc++, `libunwind.a` and compiler runtime archives (`-Wl,--exclude-libs`), so mods are expected to use and localize their own libc++ the same way.
