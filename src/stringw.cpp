@@ -131,6 +131,10 @@ bool i2c::strs::strless(Il2CppString const* lhs, std::u16string_view const rhs) 
     return !lhs || std::lexicographical_compare(lhs->chars, lhs->chars + lhs->length, rhs.begin(), rhs.end());
 }
 bool i2c::strs::strless(Il2CppString const* lhs, Il2CppString const* rhs) noexcept {
+    // A string is never less than itself; this also covers both null.
+    if (lhs == rhs) {
+        return false;
+    }
     return rhs && strless(lhs, to_u16string_view(rhs));
 }
 
@@ -138,6 +142,10 @@ bool i2c::strs::strstart(Il2CppString const* lhs, std::u16string_view const rhs)
     return lhs && static_cast<std::size_t>(lhs->length) >= rhs.size() && std::equal(rhs.begin(), rhs.end(), lhs->chars);
 }
 bool i2c::strs::strstart(Il2CppString const* lhs, Il2CppString const* rhs) noexcept {
+    // Every string starts with itself; two nulls are not a string, so null.
+    if (lhs == rhs) {
+        return lhs != nullptr;
+    }
     return rhs && strstart(lhs, to_u16string_view(rhs));
 }
 
@@ -145,5 +153,9 @@ bool i2c::strs::strend(Il2CppString const* lhs, std::u16string_view const rhs) n
     return lhs && static_cast<std::size_t>(lhs->length) >= rhs.size() && std::equal(rhs.begin(), rhs.end(), lhs->chars + lhs->length - rhs.size());
 }
 bool i2c::strs::strend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept {
+    // Every string ends with itself; two nulls are not a string, so null.
+    if (lhs == rhs) {
+        return lhs != nullptr;
+    }
     return rhs && strend(lhs, to_u16string_view(rhs));
 }

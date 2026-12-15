@@ -238,6 +238,14 @@ TEST(stringw_comparisons) {
     check(!strend(abc, sv(u"xabc")) && !strend(abc, sv(u"b")) && !strend(null_str, sv(u"")), "strend mismatch");
     check(strend(empty, sv(u"")) && !strend(abc, null_str), "strend empty / null");
 
+    // Pointer-equal operands short-circuit before comparing content; equal-content fresh allocations don't.
+    StringW same(abc);     // same pointer
+    StringW alike("abc");  // separate allocation, equal content
+    check(abc == same && abc == alike, "StringW == same pointer and equal content");
+    check(!(abc < same) && !(abc < alike) && !(same < abc), "StringW < equal operands is false");
+    check(abc.starts_with(same) && abc.starts_with(alike) && abc.ends_with(same) && abc.ends_with(alike), "starts_with / ends_with equal operands");
+    check(!strless(null_str, null_str) && !strstart(null_str, null_str) && !strend(null_str, null_str), "null-equal operands");
+
     // Comparison operands are UTF-16 only; UTF-8 literals must be converted with convstr first. These also check
     // that allocating a StringW from UTF-8 stores the code units the literal denotes.
     auto u16 = [](std::string_view utf8) {
