@@ -38,8 +38,10 @@ struct Il2CppException;
 // unreachable.
 //
 // One std type is still thrown on purpose: i2c::gc_allocator<T>::allocate throws std::bad_alloc and
-// std::bad_array_new_length, because the named requirements for an allocator say it must, and the throw and
-// the catch are both inside the std container that called it.
+// std::bad_array_new_length, because the named requirements for an allocator say it must and a container treats
+// anything else as a contract violation. It is a thin wrapper over the `noexcept` i2c::gc_allocator<T>
+// ::try_allocate, which returns the same failure as an i2c::result, and both the throw and the container's
+// catch are in the DSO that instantiated the allocator.
 //
 // `noexcept` means an unexpected throw is a std::terminate rather than a propagate; in practice the only
 // throws left inside a `noexcept` function are allocation failures and std::mutex/std::thread system errors.

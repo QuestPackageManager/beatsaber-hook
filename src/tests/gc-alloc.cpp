@@ -28,12 +28,28 @@ TEST(gc_allocator_vector_and_bounds) {
         return;
     }
 
+    if (auto emptyResult = allocator.try_allocate(0); !emptyResult || *emptyResult != nullptr) {
+        LOG_FAIL("GC allocator try_allocate did not return null for an empty allocation");
+        return;
+    }
+
+    if (auto memory = allocator.try_allocate(2); memory) {
+        allocator.deallocate(*memory, 2);
+    } else {
+        LOG_FAIL("GC allocator try_allocate rejected a valid allocation");
+        return;
+    }
+
     try {
         auto* invalid = allocator.allocate(std::numeric_limits<std::size_t>::max() / sizeof(int) + 1);
         allocator.deallocate(invalid, 0);
         LOG_FAIL("GC allocator accepted an overflowing element count");
         return;
     } catch (std::bad_array_new_length const&) {
+        if (auto overflow = allocator.try_allocate(std::numeric_limits<std::size_t>::max() / sizeof(int) + 1); overflow) {
+            LOG_FAIL("GC allocator try_allocate accepted an overflowing element count");
+            return;
+        }
         LOG_OK("GC allocator vector growth, empty allocation and overflow rejection passed");
     }
 }
@@ -58,6 +74,10 @@ TEST(gc_allocator_rejects_disabled_gc) {
             allocator.deallocate(unexpected, 1);
         } catch (std::bad_alloc const&) {
             rejected = true;
+        }
+        if (auto disabled = allocator.try_allocate(1); disabled) {
+            allocator.deallocate(*disabled, 1);
+            rejected = false;
         }
         allocator.deallocate(existing, 1);
         existing = nullptr;
