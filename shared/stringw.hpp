@@ -99,18 +99,13 @@ namespace i2c::strs {
         }
         return {str->chars, str->chars + str->length};
     }
-    inline std::u16string_view to_u16string_view(Il2CppString* inst) noexcept {
-        if (!inst) {
-            return {};
-        }
-        return {inst->chars, inst->chars + inst->length};
-    }
     inline std::u16string_view to_u16string_view(Il2CppString const* inst) noexcept {
         if (!inst) {
             return {};
         }
         return {inst->chars, inst->chars + inst->length};
     }
+    inline std::u16string_view to_u16string_view(Il2CppString* inst) noexcept { return to_u16string_view(static_cast<Il2CppString const*>(inst)); }
 
     BS_HOOKS_EXPORT Il2CppString* alloc_str(std::string_view str) noexcept;
     BS_HOOKS_EXPORT Il2CppString* alloc_str(std::u16string_view str) noexcept;
@@ -128,16 +123,26 @@ namespace i2c::strs {
 
     // The comparisons below work per UTF-16 code unit, so there is no std::string_view overload: convert UTF-8 to
     // UTF-16 first (e.g. with convstr), or compare through StringW, which does.
+
+    /// @brief True if `lhs` is non-null and holds the same code units as `rhs`.
     BS_HOOKS_EXPORT bool strcomp(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
+    /// @brief True if `lhs` and `rhs` are the same string: the same pointer (including both null), or both non-null
+    /// with equal code units.
     BS_HOOKS_EXPORT bool strcomp(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
+    /// @brief True if `lhs` is null (a null string sorts before everything) or sorts lexicographically below `rhs`.
     BS_HOOKS_EXPORT bool strless(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
+    /// @brief True if `rhs` is non-null and `lhs` sorts below it; a null `rhs` sorts above everything, so false.
     BS_HOOKS_EXPORT bool strless(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
+    /// @brief True if `lhs` is non-null and starts with `rhs`; an empty `rhs` matches any non-null `lhs`.
     BS_HOOKS_EXPORT bool strstart(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
+    /// @brief True if `lhs` and `rhs` are both non-null and `lhs` starts with `rhs`.
     BS_HOOKS_EXPORT bool strstart(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
+    /// @brief True if `lhs` is non-null and ends with `rhs`; an empty `rhs` matches any non-null `lhs`.
     BS_HOOKS_EXPORT bool strend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
+    /// @brief True if `lhs` and `rhs` are both non-null and `lhs` ends with `rhs`.
     BS_HOOKS_EXPORT bool strend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
     namespace detail {
@@ -370,12 +375,12 @@ struct StringW {
     operator std::u16string_view() { return i2c::strs::to_u16string_view(inst); }
 
    private:
-    /// Calls `f(rhs)`, first converting UTF-8 (anything viewable as std::string_view) to UTF-16 so the comparison is
-    /// code unit against code unit. Invalid UTF-8 compares as false.
     /// Whether `T` is a UTF-8 operand (viewable as std::string_view, not as std::u16string_view).
     template <typename T>
     static constexpr bool is_utf8 = std::is_constructible_v<std::string_view, T const&> && !std::is_constructible_v<std::u16string_view, T const&>;
 
+    /// Calls `f(rhs)`, first converting UTF-8 (anything viewable as std::string_view) to UTF-16 so the comparison is
+    /// code unit against code unit. Invalid UTF-8 compares as false.
     template <typename T, typename F>
     static bool compare_as_utf16(T const& rhs, F&& f) noexcept {
         if constexpr (is_utf8<T>) {

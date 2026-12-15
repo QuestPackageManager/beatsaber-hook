@@ -1,6 +1,5 @@
 #include "stringw.hpp"
 
-#include "members.hpp"
 #include "paper2_scotland2/string_convert.hpp"
 
 #include <algorithm>
@@ -170,52 +169,37 @@ Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, Il2CppString const* 
 }
 
 // The comparisons below work per UTF-16 code unit; a UTF-8 operand must be converted first, which StringW's
-// comparison operators do through detail::with_utf16.
-
-static bool strcomp_impl(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
-    return lhs && std::equal(lhs->chars, lhs->chars + lhs->length, rhs.begin(), rhs.end());
-}
+// comparison operators do through detail::with_utf16. The Il2CppString* overloads just forward to the
+// std::u16string_view ones after handling a null rhs (docs in the header).
 
 bool i2c::strs::strcomp(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
-    return strcomp_impl(lhs, rhs);
+    return lhs && std::equal(lhs->chars, lhs->chars + lhs->length, rhs.begin(), rhs.end());
 }
 bool i2c::strs::strcomp(Il2CppString const* lhs, Il2CppString const* rhs) noexcept {
     if (lhs == rhs) {
         return true;
     }
-    return rhs && strcomp_impl(lhs, to_u16string_view(rhs));
+    return rhs && strcomp(lhs, to_u16string_view(rhs));
 }
 
-/// A null `lhs` is less than everything.
-static bool strless_impl(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
+// A null `lhs` is less than everything.
+bool i2c::strs::strless(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
     return !lhs || std::lexicographical_compare(lhs->chars, lhs->chars + lhs->length, rhs.begin(), rhs.end());
 }
-
-bool i2c::strs::strless(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
-    return strless_impl(lhs, rhs);
-}
 bool i2c::strs::strless(Il2CppString const* lhs, Il2CppString const* rhs) noexcept {
-    return rhs && strless_impl(lhs, to_u16string_view(rhs));
-}
-
-static bool strstart_impl(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
-    return lhs && static_cast<std::size_t>(lhs->length) >= rhs.size() && std::equal(rhs.begin(), rhs.end(), lhs->chars);
+    return rhs && strless(lhs, to_u16string_view(rhs));
 }
 
 bool i2c::strs::strstart(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
-    return strstart_impl(lhs, rhs);
+    return lhs && static_cast<std::size_t>(lhs->length) >= rhs.size() && std::equal(rhs.begin(), rhs.end(), lhs->chars);
 }
 bool i2c::strs::strstart(Il2CppString const* lhs, Il2CppString const* rhs) noexcept {
-    return rhs && strstart_impl(lhs, to_u16string_view(rhs));
-}
-
-static bool strend_impl(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
-    return lhs && static_cast<std::size_t>(lhs->length) >= rhs.size() && std::equal(rhs.begin(), rhs.end(), lhs->chars + lhs->length - rhs.size());
+    return rhs && strstart(lhs, to_u16string_view(rhs));
 }
 
 bool i2c::strs::strend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
-    return strend_impl(lhs, rhs);
+    return lhs && static_cast<std::size_t>(lhs->length) >= rhs.size() && std::equal(rhs.begin(), rhs.end(), lhs->chars + lhs->length - rhs.size());
 }
 bool i2c::strs::strend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept {
-    return rhs && strend_impl(lhs, to_u16string_view(rhs));
+    return rhs && strend(lhs, to_u16string_view(rhs));
 }
