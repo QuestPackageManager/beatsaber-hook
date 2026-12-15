@@ -44,6 +44,7 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
 add_compile_options(-frtti -fexceptions -O3)
 add_compile_options(-Wall -Wextra -Werror -Wno-extra-qualification -Wno-vla-cxx-extension)
 
+# Only declarations marked BS_HOOKS_EXPORT, and third-party symbols not excluded below, stay visible.
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
@@ -77,6 +78,10 @@ function(shared_setup TARGET)
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
 
+    # Hide every statically linked C++ archive: nothing here provides C++ runtime symbols, so this library and
+    # each mod use a private libc++, libc++abi and unwinder. An exception is therefore not catchable across a
+    # .so boundary, which is why the public API keeps failures in band.
+    # Capstone is deliberately not excluded: shared/capstone.hpp exposes its types and inline helpers.
     target_link_options(${TARGET} PRIVATE
         -Wl,--exclude-libs,libc++_static.a
         -Wl,--exclude-libs,libc++abi.a
