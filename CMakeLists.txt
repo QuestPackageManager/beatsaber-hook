@@ -44,9 +44,6 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
 add_compile_options(-frtti -fexceptions -O3)
 add_compile_options(-Wall -Wextra -Werror -Wno-extra-qualification -Wno-vla-cxx-extension)
 
-# Hide beatsaber-hook's own symbols by default. Only declarations marked with
-# BS_HOOKS_EXPORT (the public API) and third-party symbols we do not exclude
-# (Capstone) remain visible. Mods instantiate header-only templates themselves.
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
@@ -80,30 +77,6 @@ function(shared_setup TARGET)
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
 
-    # Every statically linked C++ archive is hidden, for this library and for targets built the way a mod is:
-    # nobody here provides C++ runtime symbols, so beatsaber-hook and every mod each use a private libc++,
-    # libc++abi and unwinder.
-    #
-    # An exception can only be caught across a DSO boundary if both sides share one libc++abi: libc++abi keeps
-    # the in-flight exception, the handler chain and the caught-exception stack in its own globals, and a catch
-    # matches on typeinfo object identity, not on the type name. Rather than become the process's runtime
-    # provider, beatsaber-hook avoids the boundary instead:
-    #   * its exported functions are noexcept and report failure in band, as an i2c::result or a logged
-    #     sentinel, so no exception is thrown across it;
-    #   * the APIs that do throw are header-only, so they throw from a mod's own code into that mod's own
-    #     catch;
-    #   * those throw only types beatsaber-hook vendors: declared in shared/ with an out-of-line key function,
-    #     so their typeinfo and vtable have exactly one definition, in libbeatsaber-hook.so
-    #     (i2c::trace_exception is one). Such a type is catchable by its own type from any DSO; its std:: base
-    #     classes are not, since their typeinfo is per-DSO.
-    #   * a std exception (std::bad_alloc, std::out_of_range, std::system_error, ...) is never forwarded across
-    #     the boundary: code that can hit one turns it into an i2c::result error or wraps it in a vendored type.
-    #
-    # Capstone is deliberately NOT excluded: shared/capstone.hpp exposes Capstone types (cs_insn,
-    # csh, arm64_reg) and inline helpers that call cs_malloc/cs_disasm_iter/cs_free, and
-    # beatsaber-hook's out-of-line cs::* helpers consume cs_insn*. libbeatsaber-hook.so exports its
-    # Capstone copy so mods using that public API resolve those symbols from it, and must match the
-    # Capstone headers/ABI it was built with.
     target_link_options(${TARGET} PRIVATE
         -Wl,--exclude-libs,libc++_static.a
         -Wl,--exclude-libs,libc++abi.a
