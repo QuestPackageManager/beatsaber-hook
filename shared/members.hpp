@@ -83,7 +83,11 @@ namespace i2c {
                 }
             }
             if (method_info->is_generic) {
-                method_info = make_generic(method_info, {class_of<TArgs>()...});
+                auto inflated = try_make_generic(method_info, {class_of<TArgs>()...});
+                if (!inflated) {
+                    return result_or_throw<T>(std::move(inflated).error());
+                }
+                method_info = *inflated;
             }
             // Invoke the method with runtime_invoke - using the method pointer would be more performant,
             // but much more effort to catch and handle exceptions with their info.
@@ -273,7 +277,11 @@ namespace i2c {
         }
         Il2CppObject* obj;
         if constexpr (Manual) {
-            obj = create_manual(klass);
+            auto manual = try_create_manual(klass);
+            if (!manual) {
+                return result_or_throw<T>(std::move(manual).error());
+            }
+            obj = *manual;
         } else {
             functions::initialize();
             obj = functions::object_new(klass);

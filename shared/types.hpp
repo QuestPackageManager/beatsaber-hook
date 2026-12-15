@@ -35,8 +35,15 @@ namespace i2c {
     BS_HOOKS_EXPORT Il2CppReflectionType* get_system_type(Il2CppClass const* klass) noexcept;
     BS_HOOKS_EXPORT Il2CppReflectionType* get_system_type(Il2CppType const* type) noexcept;
 
+    // Instantiates a generic class from the provided Il2CppClasses, reporting any failure as an i2c::result.
     // Function made by zoller27osu, modified by Sc2ad
-    BS_HOOKS_EXPORT Il2CppClass* make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args) noexcept;
+    BS_HOOKS_EXPORT i2c::result<Il2CppClass*> try_make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args) noexcept;
+
+    /// @brief The throwing form of `try_make_generic`.
+    /// @throws i2c::trace_exception if the generic class could not be instantiated.
+    inline Il2CppClass* make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args) {
+        return i2c::value_or_throw(try_make_generic(klass, args));
+    }
 
     // Gets the standard class name of an Il2CppClass*
     BS_HOOKS_EXPORT std::string class_standard_name(Il2CppClass const* klass, bool generics = true) noexcept;
@@ -52,15 +59,29 @@ namespace i2c {
     // Checks if all given parameters can be converted to the parameters of a method
     BS_HOOKS_EXPORT match param_match(MethodInfo const* method, i2c::view<Il2CppClass const*> gen_types, i2c::view<Il2CppType const*> arg_types) noexcept;
 
-    // Instantiates a generic MethodInfo* from the provided Il2CppClasses
-    // Logs and returns nullptr if the method could not be inflated, e.g. because it is not generic.
-    BS_HOOKS_EXPORT MethodInfo const* make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) noexcept;
+    // Instantiates a generic MethodInfo* from the provided Il2CppClasses, reporting any failure as an
+    // i2c::result, e.g. when the method is null or is not generic.
+    BS_HOOKS_EXPORT i2c::result<MethodInfo const*> try_make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) noexcept;
 
-    /// @brief Manually creates an instance of the provided Il2CppClass*. Must be freed using gc_free_specific!
+    /// @brief The throwing form of `try_make_generic`.
+    /// @throws i2c::trace_exception if the generic method could not be instantiated.
+    inline MethodInfo const* make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) {
+        return i2c::value_or_throw(try_make_generic(method, types));
+    }
+
+    /// @brief Manually creates an instance of the provided Il2CppClass*, reporting any failure as an
+    /// i2c::result. Must be freed using gc_free_specific!
     /// The created instance's type initializer will NOT execute on another thread! Be warned!
     /// @param klass The Il2CppClass* to create an instance of.
-    /// @return The created instance, or nullptr if it failed for any reason.
-    BS_HOOKS_EXPORT Il2CppObject* create_manual(Il2CppClass const* klass) noexcept;
+    /// @return The created instance, or an error if the class could not be used, the allocation failed, or the
+    /// type initializer failed.
+    BS_HOOKS_EXPORT i2c::result<Il2CppObject*> try_create_manual(Il2CppClass const* klass) noexcept;
+
+    /// @brief The throwing form of `try_create_manual`.
+    /// @throws i2c::trace_exception if the instance could not be created.
+    inline Il2CppObject* create_manual(Il2CppClass const* klass) {
+        return i2c::value_or_throw(try_create_manual(klass));
+    }
 
     namespace type_markers {
         template <typename T>
