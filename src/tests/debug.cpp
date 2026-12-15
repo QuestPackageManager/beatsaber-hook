@@ -8,7 +8,7 @@ TEST(constructed_generic_map) {
     using namespace i2c::functions;
     initialize();
     auto* definition = class_from_name(get_corlib(), "System.Collections.Generic", "List`1");
-    auto constructed = definition ? i2c::try_make_generic(definition, {defaults->int32_class})
+    auto constructed = definition ? i2c::make_generic(definition, {defaults->int32_class})
                                   : i2c::result<Il2CppClass*>(std::unexpect, "List`1 definition not found");
     auto* closed = constructed ? *constructed : nullptr;
     if (!closed || closed == definition || !closed->generic_class || closed->generic_class->cached_class != closed) {

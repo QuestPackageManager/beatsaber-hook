@@ -163,7 +163,7 @@ TEST(safeptr_unity_gameobject) {
 
     try {
         auto add_rect_transform_method = i2c::find_method(game_obj, {"AddComponent", {i2c::class_of<UnityEngine::RectTransform*>()}, {}});
-        add_rect_transform_method = i2c::make_generic(add_rect_transform_method, {i2c::class_of<UnityEngine::RectTransform*>()});
+        add_rect_transform_method = i2c::value_or_throw(i2c::make_generic(add_rect_transform_method, {i2c::class_of<UnityEngine::RectTransform*>()}));
         i2c::run_method(game_obj, add_rect_transform_method);
         LOG_OK("Added RectTransform component to GameObject");
     } catch (i2c::trace_exception const& e) {

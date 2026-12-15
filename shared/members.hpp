@@ -83,7 +83,7 @@ namespace i2c {
                 }
             }
             if (method_info->is_generic) {
-                auto inflated = try_make_generic(method_info, {class_of<TArgs>()...});
+                auto inflated = make_generic(method_info, {class_of<TArgs>()...});
                 if (!inflated) {
                     return result_or_throw<T>(std::move(inflated).error());
                 }
@@ -277,7 +277,7 @@ namespace i2c {
         }
         Il2CppObject* obj;
         if constexpr (Manual) {
-            auto manual = try_create_manual(klass);
+            auto manual = create_manual(klass);
             if (!manual) {
                 return result_or_throw<T>(std::move(manual).error());
             }

@@ -24,35 +24,18 @@ namespace i2c {
         template <typename U>
         constexpr bool operator==(gc_allocator<U> const&) const noexcept { return true; }
 
-        // Allocates `count` elements from the GC, reporting failure in band.
-        [[nodiscard]] i2c::result<T*> try_allocate(std::size_t count) const noexcept {
-            if (count == 0) return static_cast<T*>(nullptr);
-            if (count > std::numeric_limits<std::size_t>::max() / sizeof(T))
-                return i2c::result<T*>(std::unexpect, fmt::format("allocating {} elements of {} bytes overflows the size", count, sizeof(T)));
+        [[nodiscard]] T* allocate(std::size_t count) const {
+            if (count == 0) return nullptr;
+            if (count > std::numeric_limits<std::size_t>::max() / sizeof(T)) throw std::bad_array_new_length();
 
             functions::initialize();
             if (!functions::gc_alloc_fixed || !functions::gc_free_fixed || !functions::gc_is_disabled ||
                 functions::gc_is_disabled()) {
-                return i2c::result<T*>(std::unexpect, "the garbage collector is unavailable or disabled, which this allocator has no native heap fallback for");
-            }
-            auto* memory = static_cast<T*>(functions::gc_alloc_fixed(count * sizeof(T)));
-            if (!memory)
-                return i2c::result<T*>(std::unexpect, fmt::format("the garbage collector refused an allocation of {} bytes", count * sizeof(T)));
-            return memory;
-        }
-
-        // The same failure, reported the way the allocator named requirements demand: a container treats anything
-        // other than memory or std::bad_alloc (std::bad_array_new_length for a count no array of T can have) as a
-        // contract violation, so the throw cannot be traded for a result here. Header-only, so the throw and the
-        // container's catch share this DSO's typeinfo for the exception.
-        [[nodiscard]] T* allocate(std::size_t count) const {
-            if (count > std::numeric_limits<std::size_t>::max() / sizeof(T)) throw std::bad_array_new_length();
-            auto memory = try_allocate(count);
-            if (!memory) {
-                i2c::logger.warn("gc_allocator: {}", memory.error());
                 throw std::bad_alloc();
             }
-            return *memory;
+            auto* memory = static_cast<T*>(functions::gc_alloc_fixed(count * sizeof(T)));
+            if (!memory) throw std::bad_alloc();
+            return memory;
         }
 
         template <typename U>

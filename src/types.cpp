@@ -110,12 +110,11 @@ Il2CppReflectionType* i2c::get_system_type(Il2CppType const* type) noexcept {
     return reinterpret_cast<Il2CppReflectionType*>(functions::type_get_object(type));
 }
 
-// Names a class for an error message, falling back when the pointer is null.
 static std::string describe_class(Il2CppClass const* klass) noexcept {
     return klass ? i2c::class_standard_name(klass) : std::string("a null class");
 }
 
-i2c::result<Il2CppClass*> i2c::try_make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args) noexcept {
+i2c::result<Il2CppClass*> i2c::make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args) noexcept {
     functions::initialize();
     if (!klass) {
         return std::unexpected("cannot make a generic class from a null class");
@@ -381,7 +380,7 @@ i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass cons
     return identical ? match::exact : match::convertible;
 }
 
-i2c::result<MethodInfo const*> i2c::try_make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) noexcept {
+i2c::result<MethodInfo const*> i2c::make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) noexcept {
     // Ensure it exists and is generic
     if (!method) {
         return std::unexpected("cannot make a generic method from a null MethodInfo");
@@ -421,7 +420,7 @@ i2c::result<MethodInfo const*> i2c::try_make_generic(MethodInfo const* method, i
     return inflated;
 }
 
-i2c::result<Il2CppObject*> i2c::try_create_manual(Il2CppClass const* klass) noexcept {
+i2c::result<Il2CppObject*> i2c::create_manual(Il2CppClass const* klass) noexcept {
     if (!klass) {
         return std::unexpected("cannot create an instance of a null class");
     }
@@ -439,8 +438,6 @@ i2c::result<Il2CppObject*> i2c::try_create_manual(Il2CppClass const* klass) noex
         auto cctor = run_method<result<>>(obj->klass, ".cctor");
         obj->klass->cctor_finished_or_no_cctor = true;
         if (!cctor) {
-            // The instance stays allocated: a type initializer that failed partway may have published references to
-            // it, so releasing the block here would leave the GC holding a pointer to freed memory.
             return std::unexpected(fmt::format("the class initializer of {} failed: {}", class_standard_name(klass), cctor.error()));
         }
     }

@@ -127,7 +127,7 @@ static i2c::result<Il2CppString*> append_views(std::u16string_view const lhs, st
 // The UTF-8 overloads convert straight into the joined buffer. They convert even when the other side is null (it then
 // contributes nothing), so malformed UTF-8 is reported regardless of the other operand. A null UTF-8 view is a null
 // string.
-i2c::result<Il2CppString*> i2c::strs::try_strappend(std::string_view const lhs, Il2CppString const* rhs) noexcept {
+i2c::result<Il2CppString*> i2c::strs::strappend(std::string_view const lhs, Il2CppString const* rhs) noexcept {
     auto const rhs16 = to_u16string_view(rhs);
     if (!lhs.data()) {
         return append_views({}, rhs16);
@@ -146,7 +146,7 @@ i2c::result<Il2CppString*> i2c::strs::try_strappend(std::string_view const lhs, 
 Il2CppString* i2c::strs::strappend(std::u16string_view const lhs, Il2CppString const* rhs) noexcept {
     return append_views(lhs, to_u16string_view(rhs)).value_or(nullptr);
 }
-i2c::result<Il2CppString*> i2c::strs::try_strappend(Il2CppString const* lhs, std::string_view const rhs) noexcept {
+i2c::result<Il2CppString*> i2c::strs::strappend(Il2CppString const* lhs, std::string_view const rhs) noexcept {
     auto const lhs16 = to_u16string_view(lhs);
     if (!rhs.data()) {
         return append_views(lhs16, {});

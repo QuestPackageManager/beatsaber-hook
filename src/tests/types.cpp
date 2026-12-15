@@ -118,7 +118,7 @@ TEST(arrays_and_generics) {
         auto int_klass = i2c::find_class({"System", "Int32"});
 
         // Make List<int> generic class
-        auto generic_list = i2c::try_make_generic(list_klass, {int_klass});
+        auto generic_list = i2c::make_generic(list_klass, {int_klass});
         if (!generic_list) {
             LOG_FAIL("Could not make List<int> generic class: {}", generic_list.error());
             return;

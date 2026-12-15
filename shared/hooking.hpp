@@ -144,8 +144,6 @@ namespace i2c {
                 std::move(install_priority)
             }
         );
-        // flamingo::Result is a std::variant whose value()/error() are std::get, so both stay behind the
-        // has_value() guard: std::bad_variant_access must not be what escapes here.
         if (install_result.has_value()) {
             MACRO_LOG(logger, info, "Hook: {} installed with flamingo!", T::name());
             T::install_handle = install_result.value().returned_handle;
