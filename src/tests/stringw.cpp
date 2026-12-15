@@ -126,7 +126,7 @@ TEST(stringw_utf_conversion) {
     }
 
     // The il2cpp-facing APIs throw on malformed UTF-8, whichever side it's on and whether or not the other side is
-    // null (catch std::exception: typed catches of i2c::trace_exception don't match across .so boundaries).
+    // null.
     {
         auto throws = [](auto&& f) {
             try {

@@ -64,6 +64,12 @@ if (!result.has_value()) {
 
 Note that `std::optional<T>` is **not** interchangeable with `i2c::result<T>` here — this family only recognizes plain-`T` (throwing) or `i2c::result<T>` (expected) as the template argument.
 
+## ABI and symbol visibility
+
+beatsaber-hook links with `-Wl,--exclude-libs,ALL`, so symbols from statically linked archives (its copy of libc++/libc++abi and capstone) are not exported. Mods are expected to use their own libc++, localizing it the same way.
+
+C++ exceptions remain safe across shared-library boundaries through a single process-wide exception runtime: libc++abi's `__cxa_*`/`__gxx_personality_v0` and the canonical base exception RTTI (`std::exception`, `std::runtime_error`, ...) are provided by the modloader's shared library (`libsl2.so`). `i2c::trace_exception` has an out-of-line key function so its RTTI/vtable is emitted and exported only by libbeatsaber-hook, allowing typed catches from mods. Mods must not resolve exception runtime symbols against their own statically linked `libc++abi.a`; they should come from the shared provider.
+
 ## Building + Contributing
 
 All contributions are welcome, [license available here](./LICENSE).

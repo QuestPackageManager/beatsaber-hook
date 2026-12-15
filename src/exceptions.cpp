@@ -42,6 +42,8 @@ size_t i2c::capture_backtrace(void** buffer, uint16_t max, uint16_t skip) {
     return state.current - buffer;
 }
 
+i2c::trace_exception::~trace_exception() = default;
+
 void i2c::trace_exception::log_backtrace() const noexcept {
     logger.error("Logging backtrace for i2c::trace_exception with size: {}...", stacktrace_size);
     logger.error("Original what(): {}", std::runtime_error::what());

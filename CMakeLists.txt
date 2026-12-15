@@ -73,22 +73,14 @@ function(shared_setup TARGET)
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
 
-    # Only export beatsaber-hook's API, not the statically linked libraries it pulls in (capstone).
-    # Their unnamespaced C symbols (cs_*, MCInst_*, AArch64_*, ...) would interpose with the copies
-    # other mods link, in both directions.
-    #
-    # libc++ is deliberately NOT excluded (no -Wl,--exclude-libs,ALL): mods link this library ahead of
-    # their own statically linked libc++, so the linker binds their std::__ndk1::* references to these
-    # exports. Hiding them makes every mod built against an earlier release fail to load with
-    # 'dlopen failed: cannot locate symbol "_ZNSt6__ndk15mutexD1Ev"', as nothing else in the process
-    # exports them.
-    get_target_property(linked_libraries ${TARGET} LINK_LIBRARIES)
-    foreach(library IN LISTS linked_libraries)
-        if(library MATCHES "\.a$" AND EXISTS "${library}")
-            get_filename_component(archive_name "${library}" NAME)
-            target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,${archive_name})
-        endif()
-    endforeach()
+    # Only export beatsaber-hook's own API, never symbols from statically linked archives:
+    # capstone's unnamespaced C symbols (cs_*, MCInst_*, AArch64_*, ...) would interpose with other
+    # mods' copies, and libc++/libc++abi are owned per-mod so each mod localizes its own copy with
+    # the same flag. The one cross-DSO exception contract is the shared C++ exception runtime
+    # (libc++abi's __cxa_* / __gxx_personality_v0) plus canonical boundary exception RTTI; those
+    # resolve to the shared provider already loaded in the process (libsl2.so) and must not be
+    # hidden by the library that provides them.
+    target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,ALL)
 
     add_custom_command(
         TARGET ${TARGET}
