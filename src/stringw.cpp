@@ -168,9 +168,6 @@ Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, Il2CppString const* 
     return append_views(to_u16string_view(lhs), to_u16string_view(rhs)).value_or(nullptr);
 }
 
-// The comparisons below work per UTF-16 code unit; the header's std::string_view overloads convert through
-// detail::with_utf16 before reaching these.
-
 bool i2c::strs::strcomp(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
     return lhs && std::equal(lhs->chars, lhs->chars + lhs->length, rhs.begin(), rhs.end());
 }

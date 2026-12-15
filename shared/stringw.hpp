@@ -120,8 +120,6 @@ namespace i2c::strs {
     BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
-    // The comparisons below work per UTF-16 code unit. The std::string_view overloads defined after detail::with_utf16
-    // convert first, so they match non-ASCII text; invalid UTF-8 compares false.
     BS_HOOKS_EXPORT bool strcomp(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT bool strcomp(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
