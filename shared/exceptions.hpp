@@ -7,28 +7,35 @@ struct Il2CppException;
 
 // Exception contract
 // ==================
-// libbeatsaber-hook.so owns the process-wide C++ exception runtime, so a thrown type is catchable across a .so
-// boundary only if its typeinfo has exactly one definition in the whole process. That is true of the libc++abi
-// types (std::exception, std::runtime_error, std::logic_error, std::invalid_argument, std::out_of_range,
-// std::length_error, std::range_error, std::overflow_error, std::underflow_error, std::bad_alloc,
-// std::bad_array_new_length, std::bad_cast, std::bad_typeid, std::bad_exception, std::type_info) and of
-// i2c::trace_exception, whose key function is in libbeatsaber-hook.so. It is false of types defined in libc++
-// (std::bad_optional_access, std::bad_variant_access, std::bad_expected_access, std::system_error,
-// std::future_error, ...), in fmt, in utfcpp or in a mod: those libraries are statically linked into every DSO, so
-// each DSO has its own copy of their typeinfo. Such a type is only catchable across the boundary as one of its
-// libc++abi bases.
+// libbeatsaber-hook.so exports no C++ runtime symbols: libc++, libc++abi and the unwinder are hidden with
+// -Wl,--exclude-libs, so every DSO in the process runs a private libc++abi. An exception is consequently not
+// catchable across a .so boundary - a catch matches on typeinfo object identity, and libc++abi keeps the
+// in-flight exception, the handler chain and the caught-exception stack in its own globals - and neither
+// beatsaber-hook nor the modloader plays the part of a process-wide exception runtime.
 //
-// The public API therefore has exactly two shapes:
-//   * every function libbeatsaber-hook.so exports is `noexcept`. Failures come back in band: as an
-//     `i2c::result<T>`, or as a logged sentinel (nullptr / false / empty). No exception crosses the library
-//     boundary in either direction, so mods and beatsaber-hook agree on the exception runtime by construction.
-//   * the header-only APIs that report failure by throwing (ArrayW/ListW bounds checks, safe_ptr accessors, the
-//     StringW UTF-8 conversions, and the throwing mode of the `i2c::result<T>`-selectable family such as
-//     `run_method`, `get_field` and `cast`) throw only i2c::trace_exception or a libc++abi type from the list
-//     above. They are instantiated inside the mod, so the throw and its catch are that mod's own code.
+// The public API keeps exceptions inside the DSO that throws them, with whichever error shape fits the call:
+//   * every function libbeatsaber-hook.so exports is `noexcept`. Failure comes back in band: as an
+//     `i2c::result<T>`, or as a logged sentinel (nullptr / false / empty). Nothing crosses the library
+//     boundary as an exception, in either direction.
+//   * the header-only APIs that report failure by throwing (ArrayW/ListW bounds checks, safe_ptr accessors,
+//     the StringW UTF-8 conversions, and the throwing mode of the `i2c::result<T>`-selectable family such as
+//     `run_method`, `get_field` and `cast`) are instantiated inside the mod, so the throw and its catch are
+//     that mod's own code. They throw only types beatsaber-hook vendors, described below.
+//   * an error path that can hit a std exception (std::bad_alloc from an allocation, std::out_of_range from
+//     parsing, std::system_error from a lock or thread) returns an `i2c::result` error or wraps it in a
+//     vendored type rather than forwarding it.
 //
-// `noexcept` means an unexpected throw is a std::terminate rather than a propagate; in practice the only throws
-// left inside a `noexcept` function are allocation failures and std::mutex/std::thread system errors.
+// A vendored exception type is declared in shared/ with an out-of-line key function, so its typeinfo and
+// vtable get exactly one definition, in libbeatsaber-hook.so. i2c::trace_exception is one. That makes a
+// vendored type the only kind of exception a mod can catch by type across a boundary; its std:: base classes
+// have per-DSO typeinfo, so the catch must name `i2c::trace_exception&`, not `std::exception&`.
+//
+// One std type is still thrown on purpose: i2c::gc_allocator<T>::allocate throws std::bad_alloc and
+// std::bad_array_new_length, because the named requirements for an allocator say it must, and the throw and
+// the catch are both inside the std container that called it.
+//
+// `noexcept` means an unexpected throw is a std::terminate rather than a propagate; in practice the only
+// throws left inside a `noexcept` function are allocation failures and std::mutex/std::thread system errors.
 namespace i2c {
     // Returns a legible string from an Il2CppException*
     BS_HOOKS_EXPORT std::string exception_to_string(Il2CppException const* ex) noexcept;
