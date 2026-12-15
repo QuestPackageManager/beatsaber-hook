@@ -20,6 +20,7 @@ namespace i2c {
 #define CONFIG_PATH_FORMAT "/sdcard/ModData/{}/Configs/"
 #endif
 
+#define BS_HOOKS_EXPORT __attribute__((visibility("default")))
 #define BS_HOOK_HIDDEN __attribute__((visibility("hidden")))
 #define BS_HOOK_ALWAYS_INLINE __attribute__((alwaysinline))
 #define BS_HOOK_NO_RETURN __attribute__((noreturn))

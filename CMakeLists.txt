@@ -44,6 +44,11 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
 add_compile_options(-frtti -fexceptions -O3)
 add_compile_options(-Wall -Wextra -Werror -Wno-extra-qualification -Wno-vla-cxx-extension)
 
+# Only declarations marked BS_HOOKS_EXPORT, and third-party symbols not excluded below, stay visible.
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+
 # clangd bug https://github.com/clangd/clangd/issues/1167
 add_compile_options(-Wno-pragma-pack)
 # add_compile_options(-Wno-vla-cxx-extension)
@@ -73,22 +78,16 @@ function(shared_setup TARGET)
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
 
-    # Only export beatsaber-hook's API, not the statically linked libraries it pulls in (capstone).
-    # Their unnamespaced C symbols (cs_*, MCInst_*, AArch64_*, ...) would interpose with the copies
-    # other mods link, in both directions.
-    #
-    # libc++ is deliberately NOT excluded (no -Wl,--exclude-libs,ALL): mods link this library ahead of
-    # their own statically linked libc++, so the linker binds their std::__ndk1::* references to these
-    # exports. Hiding them makes every mod built against an earlier release fail to load with
-    # 'dlopen failed: cannot locate symbol "_ZNSt6__ndk15mutexD1Ev"', as nothing else in the process
-    # exports them.
-    get_target_property(linked_libraries ${TARGET} LINK_LIBRARIES)
-    foreach(library IN LISTS linked_libraries)
-        if(library MATCHES "\.a$" AND EXISTS "${library}")
-            get_filename_component(archive_name "${library}" NAME)
-            target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,${archive_name})
-        endif()
-    endforeach()
+    # Hide every statically linked C++ archive: nothing here provides C++ runtime symbols, so this library and
+    # each mod use a private libc++, libc++abi and unwinder. An exception is therefore not catchable across a
+    # .so boundary, which is why the public API keeps failures in band.
+    # Capstone is deliberately not excluded: shared/capstone.hpp exposes its types and inline helpers.
+    target_link_options(${TARGET} PRIVATE
+        -Wl,--exclude-libs,libc++_static.a
+        -Wl,--exclude-libs,libc++abi.a
+        -Wl,--exclude-libs,libunwind.a
+        -Wl,--exclude-libs,libclang_rt.builtins-aarch64-android.a
+    )
 
     add_custom_command(
         TARGET ${TARGET}

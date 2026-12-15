@@ -6,7 +6,7 @@ static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
 
 constexpr auto logger = Paper::ConstLoggerContext(MOD_ID);
 
-extern "C" void setup(CModInfo* info) noexcept {
+extern "C" BS_HOOKS_EXPORT void setup(CModInfo* info) noexcept {
     *info = modInfo.to_c();
 
     Paper::Logger::RegisterFileContextId(MOD_ID);
@@ -16,7 +16,7 @@ extern "C" void setup(CModInfo* info) noexcept {
 
 std::vector<std::function<void()>> tests = {};
 
-extern "C" void late_load() {
+extern "C" BS_HOOKS_EXPORT void late_load() {
     logger.info("Beginning tests...");
     for (auto const& test : tests) {
         try {
