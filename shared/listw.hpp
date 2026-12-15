@@ -282,7 +282,7 @@ struct ListW {
         if (index < 0) {
             return false;
         }
-        erase_at(index.value());
+        erase_at(static_cast<il2cpp_array_size_t>(index));
         return true;
     }
 
