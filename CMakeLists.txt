@@ -80,15 +80,19 @@ function(shared_setup TARGET)
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
 
-    # libc++ and the compiler runtime archives are owned per-DSO: hide their symbols so mods use
-    # their own libc++, while the shared exception runtime (libc++abi's __cxa_* /
-    # __gxx_personality_v0 and canonical base exception RTTI) resolves to the process-wide provider
-    # already loaded in the process (libsl2.so).
+    # libc++ and the compiler runtime archives are owned per-DSO: hide their symbols so mods use their
+    # own libc++.
     #
-    # libc++abi.a is only left unexcluded on the main library so beatsaber-hook can temporarily
-    # provide the libc++abi symbols libsl2.so does not export yet. The forced symbols pull just
-    # those libc++abi object members into libbeatsaber-hook.so and export them for mods. Pending
-    # decision on whether they stay here or move to libsl2: see issue #92.
+    # libc++abi is the exception, and beatsaber-hook is its provider. An exception can only cross a DSO
+    # boundary if the whole process shares one libc++abi: it keeps the in-flight exception, the handler
+    # chain and the caught-exception stack in its own globals, and a catch matches only when both sides
+    # compare the same typeinfo object. With a private libc++abi per DSO, a throw in one library is not
+    # caught in another and terminates instead. libc++abi.a is therefore left unexcluded on the main
+    # library, and mods resolve these symbols from libbeatsaber-hook.so. Nothing else in the process
+    # provides them: libsl2.so exports only the modloader API.
+    #
+    # libunwind stays excluded on purpose: the unwinder copy that raised the exception drives the whole
+    # unwind, so a per-DSO copy works there, while libc++abi state does not.
     #
     # Capstone is deliberately NOT excluded: shared/capstone.hpp exposes Capstone types (cs_insn,
     # csh, arm64_reg) and inline helpers that call cs_malloc/cs_disasm_iter/cs_free, and
@@ -102,9 +106,40 @@ function(shared_setup TARGET)
     )
 
     if ("${TARGET}" STREQUAL "${COMPILE_ID}")
-        # libsl2.so does not export these yet; keep the object members from libc++abi.a and let the
-        # symbols stay exported until they are provided by the shared exception-runtime provider.
-        set(pending_libcxxabi_symbols
+        # Force the libc++abi members that make up the exception runtime, so the exported set is fixed
+        # instead of depending on which members libbeatsaber-hook's own code happens to use, and so a
+        # mod never has to fall back to a private libc++abi copy for a symbol that is missing here.
+        set(exception_runtime_symbols
+            # Throwing, catching and rethrowing, and the state behind them.
+            __cxa_allocate_dependent_exception
+            __cxa_allocate_exception
+            __cxa_begin_catch
+            __cxa_call_terminate
+            __cxa_call_unexpected
+            __cxa_current_exception_type
+            __cxa_current_primary_exception
+            __cxa_decrement_exception_refcount
+            __cxa_end_catch
+            __cxa_free_dependent_exception
+            __cxa_free_exception
+            __cxa_get_exception_ptr
+            __cxa_get_globals
+            __cxa_get_globals_fast
+            __cxa_increment_exception_refcount
+            __cxa_init_primary_exception
+            __cxa_rethrow
+            __cxa_rethrow_primary_exception
+            __cxa_throw
+            __cxa_uncaught_exception
+            __cxa_uncaught_exceptions
+            __gxx_personality_v0
+            # Termination and pure/deleted virtual calls.
+            __cxa_new_handler
+            __cxa_terminate_handler
+            __cxa_unexpected_handler
+            __cxa_pure_virtual
+            __cxa_deleted_virtual
+            # Helpers that throw: from a private copy they raise an exception no other DSO can catch.
             __cxa_bad_cast
             __cxa_bad_typeid
             __cxa_throw_bad_array_new_length
@@ -119,13 +154,31 @@ function(shared_setup TARGET)
             __cxa_vec_new
             __cxa_vec_new2
             __cxa_vec_new3
+            # Canonical typeinfo and vtable of the base exception types, so a catch in a mod matches an
+            # exception thrown here and vice versa. Mangled names: typeinfo for / vtable for std::<type>.
+            _ZTISt9exception _ZTVSt9exception
+            _ZTISt11logic_error _ZTVSt11logic_error
+            _ZTISt12domain_error _ZTVSt12domain_error
+            _ZTISt16invalid_argument _ZTVSt16invalid_argument
+            _ZTISt12length_error _ZTVSt12length_error
+            _ZTISt12out_of_range _ZTVSt12out_of_range
+            _ZTISt11range_error _ZTVSt11range_error
+            _ZTISt14overflow_error _ZTVSt14overflow_error
+            _ZTISt15underflow_error _ZTVSt15underflow_error
+            _ZTISt13runtime_error _ZTVSt13runtime_error
+            _ZTISt9bad_alloc _ZTVSt9bad_alloc
+            _ZTISt13bad_exception _ZTVSt13bad_exception
+            _ZTISt20bad_array_new_length _ZTVSt20bad_array_new_length
+            _ZTISt8bad_cast _ZTVSt8bad_cast
+            _ZTISt10bad_typeid _ZTVSt10bad_typeid
+            _ZTISt9type_info _ZTVSt9type_info
         )
-        foreach(symbol IN LISTS pending_libcxxabi_symbols)
+        foreach(symbol IN LISTS exception_runtime_symbols)
             target_link_options(${TARGET} PRIVATE -Wl,-u,${symbol})
         endforeach()
     else()
-        # Test targets behave like mods: import the pending symbols from libbeatsaber-hook, not their
-        # own libc++abi archive.
+        # Test targets behave like mods: they resolve the exception runtime from libbeatsaber-hook, so
+        # their own libc++abi copy must stay out of the binary.
         target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,libc++abi.a)
     endif()
 
