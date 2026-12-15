@@ -64,34 +64,6 @@ if (!result.has_value()) {
 
 Note that `std::optional<T>` is **not** interchangeable with `i2c::result<T>` here — this family only recognizes plain-`T` (throwing) or `i2c::result<T>` (expected) as the template argument.
 
-### `noexcept` and the exported ABI
-
-Every function `libbeatsaber-hook.so` exports is `noexcept`. A failure in an exported function comes back in band: as an `i2c::result<T>`, or as a logged sentinel value (`nullptr` / `false` / empty). No exception crosses the library boundary in either direction.
-
-The throwing half of the API is therefore header-only: it is instantiated inside your mod, so its throw and its `catch` are your DSO's own code, and it throws only types beatsaber-hook vendors (`i2c::trace_exception`) rather than libc++-only types such as `std::bad_optional_access`, whose typeinfo is duplicated per DSO.
-
-Two consequences when you add to the library, and the same rules if you export symbols from your own mod:
-
-- A throwing path in an exported function must return an error instead. `i2c::value_or_throw` does the reverse (a `noexcept` `i2c::result<T>` core plus a thin throwing wrapper), e.g. `i2c::strs::try_strappend` is the exported `noexcept` form and `i2c::strs::strappend` the throwing wrapper.
-- `noexcept` means an unexpected throw is a `std::terminate` instead of a propagate. The only throws left inside a `noexcept` function are allocation failures and `std::mutex`/`std::thread` system errors.
-
-## ABI and symbol visibility
-
-beatsaber-hook hides symbols from its statically linked libc++, libc++abi, `libunwind.a` and compiler runtime archives (`-Wl,--exclude-libs`), so `libbeatsaber-hook.so` provides no C++ runtime symbols at all. Mods are expected to use and localize their own libc++ the same way.
-
-The library is built with hidden visibility. Every out-of-line declaration in `shared/` (functions, function-pointer tables, and globals) is annotated with `BS_HOOKS_EXPORT` so it remains exported; header-only templates and inline helpers are instantiated by each mod, so they do not need an out-of-line export annotation. Internal-only headers live in `src/`.
-
-Capstone symbols are intentionally exported: the public `capstone.hpp` exposes Capstone types and inline helpers that call `cs_malloc`/`cs_disasm_iter`/`cs_free`, so `libbeatsaber-hook.so` acts as the shared Capstone provider and mods must use matching Capstone headers/ABI.
-
-One consequence of hiding libc++abi is that each DSO runs a private copy, so a C++ exception is not catchable across a `.so` boundary: a `catch` matches on `typeinfo` object identity, and libc++abi keeps the in-flight exception in its own globals. `i2c::trace_exception` is the exception to that — declared in `shared/` with an out-of-line key function, so its typeinfo and vtable are emitted once, by `libbeatsaber-hook.so`, and a mod can catch it from any DSO. Catch it by its own type, not as `std::exception&`: the `std::` bases have per-DSO typeinfo, so they never match another DSO's throw. A std exception stays between the DSO that hit it and the STL. The full contract is at the top of `shared/exceptions.hpp`.
-
-Mods should hide their own statically linked C++ archives the same way, so nothing binds to another DSO's copy:
-
-```
--Wl,--exclude-libs,libc++_static.a -Wl,--exclude-libs,libc++abi.a \
--Wl,--exclude-libs,libunwind.a -Wl,--exclude-libs,libclang_rt.builtins-aarch64-android.a
-```
-
 ## Building + Contributing
 
 All contributions are welcome, [license available here](./LICENSE).
