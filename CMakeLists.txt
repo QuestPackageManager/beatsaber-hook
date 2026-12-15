@@ -44,6 +44,13 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
 add_compile_options(-frtti -fexceptions -O3)
 add_compile_options(-Wall -Wextra -Werror -Wno-extra-qualification -Wno-vla-cxx-extension)
 
+# Hide beatsaber-hook's own symbols by default. Only declarations marked with
+# BS_HOOKS_EXPORT (the public API) and third-party symbols we do not exclude
+# (Capstone) remain visible. Mods instantiate header-only templates themselves.
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+
 # clangd bug https://github.com/clangd/clangd/issues/1167
 add_compile_options(-Wno-pragma-pack)
 # add_compile_options(-Wno-vla-cxx-extension)

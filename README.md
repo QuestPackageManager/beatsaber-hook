@@ -68,7 +68,7 @@ Note that `std::optional<T>` is **not** interchangeable with `i2c::result<T>` he
 
 beatsaber-hook hides symbols from its statically linked libc++/libc++abi and compiler runtime archives (`-Wl,--exclude-libs`), so mods are expected to use and localize their own libc++ the same way.
 
-The library's own public out-of-line API (functions, function-pointer tables, and globals) is annotated with `BS_HOOKS_EXPORT` so it remains exported when builds use hidden visibility. Header-only templates and inline helpers are instantiated by each mod, so they do not need an out-of-line export annotation.
+The library is built with hidden visibility. Its public out-of-line API (functions, function-pointer tables, and globals) is annotated with `BS_HOOKS_EXPORT` so it remains exported; header-only templates and inline helpers are instantiated by each mod, so they do not need an out-of-line export annotation.
 
 Capstone symbols are intentionally exported: the public `capstone.hpp` exposes Capstone types and inline helpers that call `cs_malloc`/`cs_disasm_iter`/`cs_free`, so `libbeatsaber-hook.so` acts as the shared Capstone provider and mods must use matching Capstone headers/ABI.
 
