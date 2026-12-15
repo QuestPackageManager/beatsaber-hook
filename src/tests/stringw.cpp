@@ -8,10 +8,9 @@ static_assert(i2c::type_check::ptr_ref_type<Il2CppString*>);
 static_assert(i2c::type_check::full_class<StringW>);
 static_assert(i2c::type_check::wrapper_ref_type<StringW>);
 
-// convstr reports errors as results; appending UTF-16 / il2cpp strings can't fail; appending UTF-8 can throw.
+// convstr reports errors as results; StringW + StringW and StringW + UTF-16 can't fail.
 static_assert(noexcept(std::declval<StringW>() + std::declval<StringW>()));
 static_assert(noexcept(std::declval<StringW>() + std::u16string_view()));
-static_assert(!noexcept(std::declval<StringW>() + std::string_view()));
 static_assert(noexcept(i2c::strs::convstr(static_cast<char16_t const*>(nullptr), static_cast<char*>(nullptr), 0, 0)));
 static_assert(noexcept(i2c::strs::convstr(static_cast<char const*>(nullptr), static_cast<char16_t*>(nullptr), 0, 0)));
 
@@ -23,27 +22,27 @@ TEST(stringw) {
     auto s3 = s1 + s2;
     LOG_OK("s1 -> {} | s2 -> {} | s3 -> {}", s1, s2, s3);
 
-    LOG_OK("s3.starts_with('he') -> {} | s3.ends_with('ld') -> {}", s3.starts_with("he"), s3.ends_with("ld"));
+    LOG_OK("s3.starts_with('he') -> {} | s3.ends_with('ld') -> {}", s3.starts_with(u"he"), s3.ends_with(u"ld"));
 
-    // concatenation with std::string
-    StringW s4 = s3 + std::string("!");
+    // concatenation with UTF-16
+    StringW s4 = s3 + u"!";
     LOG_OK("s4 -> {}", s4);
 
     // Test operator+=
     StringW s5 = "test";
-    s5 += "ing";
+    s5 += u"ing";
     LOG_OK("s5 after += 'ing' -> {}", s5);
 
     // Test comparisons
     StringW s6("abc");
     StringW s7("def");
-    LOG_OK("s6 == 'abc' -> {}", s6 == "abc");
+    LOG_OK("s6 == 'abc' -> {}", s6 == u"abc");
     LOG_OK("s6 < s7 -> {}", s6 < s7);
     LOG_OK("s7 < s6 -> {}", s7 < s6);
 
     // Test starts_with and ends_with with different types
     LOG_OK("s3.starts_with(StringW('hel')) -> {}", s3.starts_with(StringW("hel")));
-    LOG_OK("s3.ends_with(std::string('ld')) -> {}", s3.ends_with(std::string("ld")));
+    LOG_OK("s3.ends_with('ld') -> {}", s3.ends_with(u"ld"));
 
     // Test operator[]
     LOG_OK("s3[0] -> {}", static_cast<char>(s3[0]));
@@ -69,9 +68,9 @@ TEST(stringw) {
 
     // Test const variants
     StringW const const_s("const");
-    LOG_OK("const_s == 'const' -> {}", const_s == "const");
-    LOG_OK("const_s.starts_with('con') -> {}", const_s.starts_with("con"));
-    LOG_OK("const_s.ends_with('st') -> {}", const_s.ends_with("st"));
+    LOG_OK("const_s == 'const' -> {}", const_s == u"const");
+    LOG_OK("const_s.starts_with('con') -> {}", const_s.starts_with(u"con"));
+    LOG_OK("const_s.ends_with('st') -> {}", const_s.ends_with(u"st"));
     LOG_OK("const_s[0] -> {}", static_cast<char>(const_s[0]));
 
     // Test empty string
@@ -106,16 +105,6 @@ TEST(stringw_utf_conversion) {
     check(mixed_w.size() == 10, "StringW length of mixed string");
     check(static_cast<std::string>(mixed_w) == mixed, "UTF-8 round trip of mixed string");
 
-    // strappend with non-ASCII UTF-8 on the left: no '\0' gap between the halves, exact length.
-    StringW left = std::string("\xC3\xA9\xC3\xA9") + StringW("x");  // "ééx"
-    check(left.size() == 3, "non-ASCII lhs strappend length");
-    check(static_cast<std::u16string_view>(left) == u"ééx", "non-ASCII lhs strappend content");
-
-    // strappend with non-ASCII UTF-8 on the right: no trailing '\0's, exact length.
-    StringW right = StringW("x") + std::string("\xC3\xA9\xC3\xA9");  // "xéé"
-    check(right.size() == 3, "non-ASCII rhs strappend length");
-    check(static_cast<std::u16string_view>(right) == u"xéé", "non-ASCII rhs strappend content");
-
     // Malformed UTF-8 is an error result from convstr, never an exception.
     // \xFF is never valid; \xE2\x82 is truncated; \xC0\xAF is overlong; \xED\xA0\x80 is an encoded surrogate.
     {
@@ -125,8 +114,7 @@ TEST(stringw_utf_conversion) {
         }
     }
 
-    // The il2cpp-facing APIs throw on malformed UTF-8, whichever side it's on and whether or not the other side is
-    // null.
+    // The il2cpp-facing APIs throw on malformed UTF-8.
     {
         auto throws = [](auto&& f) {
             try {
@@ -136,42 +124,30 @@ TEST(stringw_utf_conversion) {
             }
             return false;
         };
-        check(throws([] { (void) (StringW("a") + std::string("\xFF" "b")); }), "malformed UTF-8 rhs strappend throws");
-        check(throws([] { (void) (std::string("\xFF" "b") + StringW("a")); }), "malformed UTF-8 lhs strappend throws");
-        check(throws([] { (void) (StringW(nullptr) + std::string("\xFF")); }), "null lhs + malformed UTF-8 throws");
-        check(throws([] { (void) (StringW("") + std::string("\xFF")); }), "empty lhs + malformed UTF-8 throws");
         check(throws([] { ConstString bad("\xFF"); }), "ConstString with malformed UTF-8 throws");
-        // Valid UTF-8 with a null other side still works.
-        StringW from_null = StringW(nullptr) + std::string("\xC3\xA9");
-        check(from_null && static_cast<std::u16string_view>(from_null) == u"\u00E9", "null lhs + valid UTF-8");
     }
 
     // A view with null data() is a null string: null + null is null, null + string is a copy of the string.
     {
         check(i2c::strs::to_u16string_view(static_cast<Il2CppString const*>(nullptr)).data() == nullptr, "to_u16string_view(null) is a null view");
         StringW null_w(nullptr);
-        check(!(null_w + std::string_view()), "null + null UTF-8 view is null");
         check(!(null_w + std::u16string_view()), "null + null UTF-16 view is null");
-        check(!(std::string_view() + null_w), "null UTF-8 view + null is null");
         check(!(std::u16string_view() + null_w), "null UTF-16 view + null is null");
         StringW abc("abc");
-        StringW copy8 = abc + std::string_view();
         StringW copy16 = std::u16string_view() + abc;
-        check(copy8 && copy8 == "abc", "string + null UTF-8 view copies the string");
-        check(copy16 && copy16 == "abc", "null UTF-16 view + string copies the string");
+        check(copy16 && copy16 == u"abc", "null UTF-16 view + string copies the string");
         // A non-null empty view is an empty string, not null.
-        StringW empty_w = null_w + std::string_view("", 0);
+        StringW empty_w = null_w + std::u16string_view(u"", 0);
         check(empty_w && empty_w.size() == 0, "null + empty (non-null) view is an empty string");
     }
 
     {
-        // Longer than strappend's 256-unit stack buffer, so the heap path is used; non-ASCII so bytes != units.
-        std::string long_utf8;
-        for (int i = 0; i < 200; i++) long_utf8 += "\xC3\xA9";  // 400 bytes, 200 units
-        StringW long_w = StringW("x") + long_utf8;
-        check(long_w.size() == 201 && long_w[200] == u'\u00E9', "long non-ASCII strappend (heap buffer)");
-        StringW long_l = long_utf8 + StringW("x");
-        check(long_l.size() == 201 && long_l[200] == u'x', "long non-ASCII lhs strappend (heap buffer)");
+        // Longer than strappend's 256-unit stack buffer, so the heap path is used.
+        std::u16string const long16(200, u'\u00E9');
+        StringW long_w = StringW("x") + long16;
+        check(long_w.size() == 201 && long_w[200] == u'\u00E9', "long strappend rhs (heap buffer)");
+        StringW long_l = long16 + StringW("x");
+        check(long_l.size() == 201 && long_l[200] == u'x', "long strappend lhs (heap buffer)");
     }
 
     // Unpaired surrogates are UB (see convstr's warning), so only check that nothing crashes and any output stays
@@ -262,23 +238,24 @@ TEST(stringw_comparisons) {
     check(!strend(abc, sv(u"xabc")) && !strend(abc, sv(u"b")) && !strend(null_str, sv(u"")), "strend mismatch");
     check(strend(empty, sv(u"")) && !strend(abc, null_str), "strend empty / null");
 
-    // StringW converts UTF-8 operands to UTF-16 before comparing, so non-ASCII text matches.
+    // Comparison operands are UTF-16 only; UTF-8 literals must be converted with convstr first. These also check
+    // that allocating a StringW from UTF-8 stores the code units the literal denotes.
+    auto u16 = [](std::string_view utf8) {
+        std::u16string out;
+        out.resize(utf8.size());
+        auto len = i2c::strs::convstr(utf8.data(), out.data(), static_cast<int>(utf8.size()));
+        out.resize(len.value_or(0));
+        return out;
+    };
     StringW accented("h\xC3\xA9llo \xF0\x9F\x98\x80");  // "héllo 😀"
-    check(accented == "h\xC3\xA9llo \xF0\x9F\x98\x80", "StringW == non-ASCII UTF-8");
-    check(accented == std::string("h\xC3\xA9llo \xF0\x9F\x98\x80"), "StringW == non-ASCII std::string");
-    check(accented.starts_with("h\xC3\xA9") && accented.ends_with("\xF0\x9F\x98\x80"), "StringW starts/ends_with non-ASCII");
-    check(StringW("\xC3\xA9") < "\xC3\xAA" && !(StringW("\xC3\xAA") < "\xC3\xA9"), "StringW < non-ASCII");
+    check(accented == u16("h\xC3\xA9llo \xF0\x9F\x98\x80"), "StringW == UTF-16 of the same UTF-8");
+    check(accented.starts_with(u16("h\xC3\xA9")) && accented.ends_with(u16("\xF0\x9F\x98\x80")), "starts/ends_with non-ASCII UTF-16");
+    check(StringW("\xC3\xA9") < u16("\xC3\xAA") && !(StringW("\xC3\xAA") < u16("\xC3\xA9")), "StringW < non-ASCII UTF-16");
     // Length edge cases: valid UTF-8 of n bytes is ceil(n / 3) to n UTF-16 units.
     StringW euros("\xE2\x82\xAC\xE2\x82\xAC");  // "€€": 6 bytes, 2 units (the 3:1 edge)
-    check(euros == "\xE2\x82\xAC\xE2\x82\xAC", "== at 3 bytes per unit");
-    check(StringW("\xF0\x9F\x98\x80") == "\xF0\x9F\x98\x80", "== with a 4-byte character (2 units)");
-    check(!(euros == "\xE2\x82\xAC") && !(euros == "abcdefg"), "== length mismatch in both directions");
-    // Invalid UTF-8 never compares equal / less / prefix / suffix.
-    check(!(abc == "\xFF") && !(abc < "\xFF") && !abc.starts_with("\xFF") && !abc.ends_with("\xFF"), "invalid UTF-8 compares false");
-    // Long operands take detail::with_utf16's heap path.
-    std::string long_utf8;
-    for (int i = 0; i < 300; i++) long_utf8 += "\xC3\xA9";
-    check(StringW(long_utf8) == long_utf8, "StringW == long non-ASCII UTF-8");
+    check(euros == u16("\xE2\x82\xAC\xE2\x82\xAC"), "== at 3 bytes per unit");
+    check(StringW("\xF0\x9F\x98\x80") == u16("\xF0\x9F\x98\x80"), "== with a 4-byte character (2 units)");
+    check(!(euros == u16("\xE2\x82\xAC")) && !(euros == u16("abcdefg")), "== length mismatch in both directions");
 
     if (ok) {
         LOG_OK("stringw_comparisons passed");

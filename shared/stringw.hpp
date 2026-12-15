@@ -21,8 +21,7 @@ namespace i2c::strs {
 #endif
 
     template <typename T>
-    concept convertible_to_il2cpp = std::is_constructible_v<std::string_view, T> || std::is_constructible_v<std::u16string_view, T> ||
-                                    std::is_same_v<Il2CppString*, T> || std::is_same_v<str_t, T>;
+    concept convertible_to_il2cpp = std::is_constructible_v<std::u16string_view, T> || std::is_same_v<Il2CppString*, T> || std::is_same_v<str_t, T>;
 
     /// @brief Upper bound on UTF-8 bytes `convstr` produces per input UTF-16 code unit (a BMP character takes 3 bytes;
     /// a surrogate pair takes 4 bytes for 2 units).
@@ -110,13 +109,9 @@ namespace i2c::strs {
     BS_HOOKS_EXPORT Il2CppString* alloc_str(std::u16string_view str) noexcept;
 
     /// @brief Allocates a new il2cpp string holding `lhs` followed by `rhs`.
-    /// The UTF-8 overloads convert with `convstr`, so they fail with `convstr`'s error if the input is not valid
-    /// UTF-8 (even when the other operand is null); the UTF-16 and il2cpp string overloads cannot fail.
-    /// A string_view / u16string_view whose `data()` is null counts as a null string, like a null `Il2CppString*`.
+    /// A u16string_view whose `data()` is null counts as a null string, like a null `Il2CppString*`.
     /// If one side is null, returns a copy of the other; if both are null, returns null.
-    BS_HOOKS_EXPORT i2c::result<Il2CppString*> strappend(std::string_view const lhs, Il2CppString const* rhs) noexcept;
     BS_HOOKS_EXPORT Il2CppString* strappend(std::u16string_view const lhs, Il2CppString const* rhs) noexcept;
-    BS_HOOKS_EXPORT i2c::result<Il2CppString*> strappend(Il2CppString const* lhs, std::string_view const rhs) noexcept;
     BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
@@ -144,31 +139,9 @@ namespace i2c::strs {
             }
             return f(std::make_unique_for_overwrite<char16_t[]>(units).get());
         }
-
-        /// Converts UTF-8 `str` to UTF-16 in a temporary buffer and returns `f(converted)`, where `converted` is an
-        /// `i2c::result<std::u16string_view>`: a view of the result (a null view for a null `str`), or convstr's error
-        /// if `str` is not valid UTF-8. The view is only valid during the call.
-        template <typename F>
-        decltype(auto) with_utf16(std::string_view const str, F&& f) {
-            using converted = i2c::result<std::u16string_view>;
-            if (!str.data()) {
-                return f(converted(std::u16string_view()));
-            }
-            auto convert = [&](char16_t* buf) -> decltype(auto) {
-                auto len = convstr(str.data(), buf, static_cast<int>(str.size()));  // str.size() units always fit
-                if (!len) {
-                    return f(converted(std::unexpected(std::move(len.error()))));
-                }
-                return f(converted(std::u16string_view(buf, *len)));
-            };
-            return with_u16_buffer(str.size(), convert);
-        }
     }  // namespace detail
 
 #ifdef HAS_CODEGEN
-    inline i2c::result<Il2CppString*> strappend(std::string_view const lhs, System::String const* rhs) noexcept {
-        return strappend(lhs, reinterpret_cast<Il2CppString const*>(rhs));
-    }
     inline Il2CppString* strappend(std::u16string_view const lhs, System::String const* rhs) noexcept {
         return strappend(lhs, reinterpret_cast<Il2CppString const*>(rhs));
     }
@@ -275,8 +248,10 @@ struct StringW {
     constexpr StringW(Il2CppString* ins) noexcept : inst(ins) {}
     template <int sz>
     constexpr StringW(ConstString<sz>& str) noexcept : StringW(static_cast<ptr>(str)) {}
-    // Dynamically allocated string
-    template <i2c::strs::convertible_to_il2cpp T>
+    // Dynamically allocated string. UTF-8 (anything viewable as std::string_view) is accepted by this constructor and
+    // by no other StringW operation; everywhere else, operands must already be UTF-16.
+    template <typename T>
+    requires i2c::strs::convertible_to_il2cpp<T> || std::is_constructible_v<std::string_view, T>
     StringW(T const& str) : inst(i2c::strs::alloc_str(str)) {}
 
 #ifdef HAS_CODEGEN
@@ -304,44 +279,30 @@ struct StringW {
     inline bool empty() const noexcept { return size() == 0; }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    bool operator==(T const& rhs) const noexcept {
-        auto compare = [&](auto const& r) { return i2c::strs::strcomp(inst, r); };
-        return compare_as_utf16(rhs, compare);
-    }
+    bool operator==(T const& rhs) const noexcept { return i2c::strs::strcomp(inst, rhs); }
     bool operator==(StringW const& rhs) const noexcept { return this->operator==(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    StringW& operator+=(T const& rhs) noexcept(noexcept(i2c::value_or_throw(i2c::strs::strappend(inst, rhs)))) {
-        inst = i2c::value_or_throw(i2c::strs::strappend(inst, rhs));
+    StringW& operator+=(T const& rhs) noexcept {
+        inst = i2c::strs::strappend(inst, rhs);
         return *this;
     }
     StringW& operator+=(StringW const& rhs) noexcept { return this->operator+=(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    StringW operator+(T const& rhs) const noexcept(noexcept(i2c::value_or_throw(i2c::strs::strappend(inst, rhs)))) {
-        return i2c::value_or_throw(i2c::strs::strappend(inst, rhs));
-    }
+    StringW operator+(T const& rhs) const noexcept { return i2c::strs::strappend(inst, rhs); }
     StringW operator+(StringW const& rhs) const noexcept { return this->operator+(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    bool operator<(T const& rhs) const noexcept {
-        auto compare = [&](auto const& r) { return i2c::strs::strless(inst, r); };
-        return compare_as_utf16(rhs, compare);
-    }
+    bool operator<(T const& rhs) const noexcept { return i2c::strs::strless(inst, rhs); }
     bool operator<(StringW const& rhs) const noexcept { return this->operator<(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    bool starts_with(T const& rhs) const noexcept {
-        auto compare = [&](auto const& r) { return i2c::strs::strstart(inst, r); };
-        return compare_as_utf16(rhs, compare);
-    }
+    bool starts_with(T const& rhs) const noexcept { return i2c::strs::strstart(inst, rhs); }
     bool starts_with(StringW const& rhs) const noexcept { return starts_with(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    bool ends_with(T const& rhs) const noexcept {
-        auto compare = [&](auto const& r) { return i2c::strs::strend(inst, r); };
-        return compare_as_utf16(rhs, compare);
-    }
+    bool ends_with(T const& rhs) const noexcept { return i2c::strs::strend(inst, rhs); }
     bool ends_with(StringW const& rhs) const noexcept { return ends_with(rhs.inst); }
 
     iterator begin() { return inst->chars; }
@@ -362,28 +323,12 @@ struct StringW {
     operator std::u16string_view() { return i2c::strs::to_u16string_view(inst); }
 
    private:
-    /// Whether `T` is a UTF-8 operand (viewable as std::string_view, not as std::u16string_view).
-    template <typename T>
-    static constexpr bool is_utf8 = std::is_constructible_v<std::string_view, T const&> && !std::is_constructible_v<std::u16string_view, T const&>;
-
-    /// Calls `f(rhs)`, first converting UTF-8 (anything viewable as std::string_view) to UTF-16 so the comparison is
-    /// code unit against code unit. Invalid UTF-8 compares as false.
-    template <typename T, typename F>
-    static bool compare_as_utf16(T const& rhs, F&& f) noexcept {
-        if constexpr (is_utf8<T>) {
-            auto compare_converted = [&](i2c::result<std::u16string_view> const& rhs16) { return rhs16 && f(*rhs16); };
-            return i2c::strs::detail::with_utf16(std::string_view(rhs), compare_converted);
-        } else {
-            return f(rhs);
-        }
-    }
-
     Il2CppString* inst;
 };
 
 template <i2c::strs::convertible_to_il2cpp T>
-StringW operator+(T const lhs, StringW const& rhs) noexcept(noexcept(i2c::value_or_throw(i2c::strs::strappend(lhs, static_cast<Il2CppString const*>(rhs.convert()))))) {
-    return i2c::value_or_throw(i2c::strs::strappend(lhs, static_cast<Il2CppString const*>(rhs.convert())));
+StringW operator+(T const lhs, StringW const& rhs) noexcept {
+    return i2c::strs::strappend(lhs, static_cast<Il2CppString const*>(rhs.convert()));
 }
 #ifdef HAS_CODEGEN
 inline StringW operator+(System::String const* lhs, StringW const& rhs) noexcept {
