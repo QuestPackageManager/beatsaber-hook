@@ -165,21 +165,6 @@ namespace i2c::strs {
         }
     }  // namespace detail
 
-    // UTF-8 versions of the comparisons above: they convert `rhs` to UTF-16 first and defer to the
-    // std::u16string_view overloads, so non-ASCII matches; invalid UTF-8 compares false.
-    inline bool strcomp(Il2CppString const* lhs, std::string_view const rhs) noexcept {
-        return detail::with_utf16(rhs, [&](auto const& rhs16) { return rhs16 && strcomp(lhs, *rhs16); });
-    }
-    inline bool strless(Il2CppString const* lhs, std::string_view const rhs) noexcept {
-        return detail::with_utf16(rhs, [&](auto const& rhs16) { return rhs16 && strless(lhs, *rhs16); });
-    }
-    inline bool strstart(Il2CppString const* lhs, std::string_view const rhs) noexcept {
-        return detail::with_utf16(rhs, [&](auto const& rhs16) { return rhs16 && strstart(lhs, *rhs16); });
-    }
-    inline bool strend(Il2CppString const* lhs, std::string_view const rhs) noexcept {
-        return detail::with_utf16(rhs, [&](auto const& rhs16) { return rhs16 && strend(lhs, *rhs16); });
-    }
-
 #ifdef HAS_CODEGEN
     inline i2c::result<Il2CppString*> strappend(std::string_view const lhs, System::String const* rhs) noexcept {
         return strappend(lhs, reinterpret_cast<Il2CppString const*>(rhs));
@@ -319,7 +304,10 @@ struct StringW {
     inline bool empty() const noexcept { return size() == 0; }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    bool operator==(T const& rhs) const noexcept { return i2c::strs::strcomp(inst, rhs); }
+    bool operator==(T const& rhs) const noexcept {
+        auto compare = [&](auto const& r) { return i2c::strs::strcomp(inst, r); };
+        return compare_as_utf16(rhs, compare);
+    }
     bool operator==(StringW const& rhs) const noexcept { return this->operator==(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
@@ -336,15 +324,24 @@ struct StringW {
     StringW operator+(StringW const& rhs) const noexcept { return this->operator+(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    bool operator<(T const& rhs) const noexcept { return i2c::strs::strless(inst, rhs); }
+    bool operator<(T const& rhs) const noexcept {
+        auto compare = [&](auto const& r) { return i2c::strs::strless(inst, r); };
+        return compare_as_utf16(rhs, compare);
+    }
     bool operator<(StringW const& rhs) const noexcept { return this->operator<(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    bool starts_with(T const& rhs) const noexcept { return i2c::strs::strstart(inst, rhs); }
+    bool starts_with(T const& rhs) const noexcept {
+        auto compare = [&](auto const& r) { return i2c::strs::strstart(inst, r); };
+        return compare_as_utf16(rhs, compare);
+    }
     bool starts_with(StringW const& rhs) const noexcept { return starts_with(rhs.inst); }
 
     template <i2c::strs::convertible_to_il2cpp T>
-    bool ends_with(T const& rhs) const noexcept { return i2c::strs::strend(inst, rhs); }
+    bool ends_with(T const& rhs) const noexcept {
+        auto compare = [&](auto const& r) { return i2c::strs::strend(inst, r); };
+        return compare_as_utf16(rhs, compare);
+    }
     bool ends_with(StringW const& rhs) const noexcept { return ends_with(rhs.inst); }
 
     iterator begin() { return inst->chars; }
@@ -365,6 +362,22 @@ struct StringW {
     operator std::u16string_view() { return i2c::strs::to_u16string_view(inst); }
 
    private:
+    /// Whether `T` is a UTF-8 operand (viewable as std::string_view, not as std::u16string_view).
+    template <typename T>
+    static constexpr bool is_utf8 = std::is_constructible_v<std::string_view, T const&> && !std::is_constructible_v<std::u16string_view, T const&>;
+
+    /// Calls `f(rhs)`, first converting UTF-8 (anything viewable as std::string_view) to UTF-16 so the comparison is
+    /// code unit against code unit. Invalid UTF-8 compares as false.
+    template <typename T, typename F>
+    static bool compare_as_utf16(T const& rhs, F&& f) noexcept {
+        if constexpr (is_utf8<T>) {
+            auto compare_converted = [&](i2c::result<std::u16string_view> const& rhs16) { return rhs16 && f(*rhs16); };
+            return i2c::strs::detail::with_utf16(std::string_view(rhs), compare_converted);
+        } else {
+            return f(rhs);
+        }
+    }
+
     Il2CppString* inst;
 };
 

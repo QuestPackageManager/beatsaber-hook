@@ -262,13 +262,8 @@ TEST(stringw_comparisons) {
     check(!strend(abc, sv(u"xabc")) && !strend(abc, sv(u"b")) && !strend(null_str, sv(u"")), "strend mismatch");
     check(strend(empty, sv(u"")) && !strend(abc, null_str), "strend empty / null");
 
-    // The std::string_view overloads convert to UTF-16 first, so non-ASCII matches and invalid UTF-8 is false.
+    // StringW converts UTF-8 operands to UTF-16 before comparing, so non-ASCII text matches.
     StringW accented("h\xC3\xA9llo \xF0\x9F\x98\x80");  // "héllo 😀"
-    check(strcomp(accented, std::string_view("h\xC3\xA9llo \xF0\x9F\x98\x80")), "strcomp non-ASCII UTF-8");
-    check(strstart(accented, std::string_view("h\xC3\xA9")) && strend(accented, std::string_view("\xF0\x9F\x98\x80")), "strstart / strend non-ASCII UTF-8");
-    check(!strcomp(abc, std::string_view("\xFF")) && !strless(abc, std::string_view("\xFF")), "invalid UTF-8 compares false");
-
-    // StringW's operators go through the same overloads.
     check(accented == "h\xC3\xA9llo \xF0\x9F\x98\x80", "StringW == non-ASCII UTF-8");
     check(accented == std::string("h\xC3\xA9llo \xF0\x9F\x98\x80"), "StringW == non-ASCII std::string");
     check(accented.starts_with("h\xC3\xA9") && accented.ends_with("\xF0\x9F\x98\x80"), "StringW starts/ends_with non-ASCII");
