@@ -36,7 +36,7 @@ static _Unwind_Reason_Code unwind_callback(struct _Unwind_Context* context, void
     return _URC_NO_REASON;
 }
 
-size_t i2c::capture_backtrace(void** buffer, uint16_t max, uint16_t skip) {
+size_t i2c::capture_backtrace(void** buffer, uint16_t max, uint16_t skip) noexcept {
     backtrace_state state{buffer, buffer + max, skip};
     _Unwind_Backtrace(unwind_callback, &state);
     return state.current - buffer;

@@ -5,7 +5,7 @@
 static std::unordered_map<void*, size_t> addr_ref_count;
 static std::shared_mutex mutex;
 
-void i2c::detail::add_count(void* addr) {
+void i2c::detail::add_count(void* addr) noexcept {
     std::unique_lock lock(mutex);
     auto itr = addr_ref_count.find(addr);
     if (itr != addr_ref_count.end()) {
@@ -15,7 +15,7 @@ void i2c::detail::add_count(void* addr) {
     }
 }
 
-bool i2c::detail::remove_count(void* addr) {
+bool i2c::detail::remove_count(void* addr) noexcept {
     std::unique_lock lock(mutex);
     auto itr = addr_ref_count.find(addr);
     if (itr != addr_ref_count.end() && itr->second > 1) {
@@ -27,7 +27,7 @@ bool i2c::detail::remove_count(void* addr) {
     return false;
 }
 
-size_t i2c::detail::get_count(void* addr) {
+size_t i2c::detail::get_count(void* addr) noexcept {
     std::shared_lock lock(mutex);
     auto itr = addr_ref_count.find(addr);
     if (itr != addr_ref_count.end()) {

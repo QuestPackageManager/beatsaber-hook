@@ -371,7 +371,7 @@ bool i2c::functions::has_gc_funcs = false;
 Il2CppDefaults const* i2c::functions::defaults = nullptr;
 bool i2c::functions::initialized = false;
 
-void i2c::functions::CheckS_GlobalMetadata() {
+void i2c::functions::CheckS_GlobalMetadata() noexcept {
     initialize();
     static std::once_flag once;
     std::call_once(once, []() {
@@ -439,7 +439,7 @@ static std::vector<Il2CppGenericParameter> const& decoded_generic_parameters() {
 }
 
 // copies of the highly-inlinable functions
-Il2CppTypeDefinition const* i2c::functions::MetadataCache_GetTypeDefinitionFromIndex(TypeDefinitionIndex index) {
+Il2CppTypeDefinition const* i2c::functions::MetadataCache_GetTypeDefinitionFromIndex(TypeDefinitionIndex index) noexcept {
     CheckS_GlobalMetadata();
     auto const& typeDefinitions = decoded_type_definitions();
     if (index < 0 || static_cast<size_t>(index) >= typeDefinitions.size()) {
@@ -448,7 +448,7 @@ Il2CppTypeDefinition const* i2c::functions::MetadataCache_GetTypeDefinitionFromI
     return typeDefinitions.data() + index;
 }
 
-Il2CppMetadataTypeHandle i2c::functions::MetadataCache_GetTypeHandleFromIndex(TypeDefinitionIndex index) {
+Il2CppMetadataTypeHandle i2c::functions::MetadataCache_GetTypeHandleFromIndex(TypeDefinitionIndex index) noexcept {
     CheckS_GlobalMetadata();
     if (index < 0 || index >= s_GlobalMetadataHeader->typeDefinitions.count) {
         return NULL;
@@ -456,7 +456,7 @@ Il2CppMetadataTypeHandle i2c::functions::MetadataCache_GetTypeHandleFromIndex(Ty
     return reinterpret_cast<Il2CppMetadataTypeHandle>(metadata_row(s_GlobalMetadataHeader->typeDefinitions, index));
 }
 
-char const* i2c::functions::MetadataCache_GetStringFromIndex(StringIndex index) {
+char const* i2c::functions::MetadataCache_GetStringFromIndex(StringIndex index) noexcept {
     CheckS_GlobalMetadata();
     if (index < 0 || index >= s_GlobalMetadataHeader->strings.size) {
         return NULL;
@@ -465,7 +465,7 @@ char const* i2c::functions::MetadataCache_GetStringFromIndex(StringIndex index) 
     return strings;
 }
 
-Il2CppGenericContainer const* i2c::functions::MetadataCache_GetGenericContainerFromIndex(GenericContainerIndex index) {
+Il2CppGenericContainer const* i2c::functions::MetadataCache_GetGenericContainerFromIndex(GenericContainerIndex index) noexcept {
     CheckS_GlobalMetadata();
     if (index < 0 ||
         static_cast<size_t>(index) >= static_cast<size_t>(s_GlobalMetadataHeader->genericContainers.size) / sizeof(Il2CppGenericContainer)) {
@@ -476,7 +476,7 @@ Il2CppGenericContainer const* i2c::functions::MetadataCache_GetGenericContainerF
     return genericContainers + index;
 }
 
-Il2CppGenericParameter const* i2c::functions::MetadataCache_GetGenericParameterFromIndex(GenericParameterIndex index) {
+Il2CppGenericParameter const* i2c::functions::MetadataCache_GetGenericParameterFromIndex(GenericParameterIndex index) noexcept {
     CheckS_GlobalMetadata();
     auto const& genericParameters = decoded_generic_parameters();
     if (index < 0 || static_cast<size_t>(index) >= genericParameters.size()) {
@@ -485,7 +485,7 @@ Il2CppGenericParameter const* i2c::functions::MetadataCache_GetGenericParameterF
     return genericParameters.data() + index;
 }
 
-TypeDefinitionIndex i2c::functions::MetadataCache_GetExportedTypeFromIndex(TypeDefinitionIndex index) {
+TypeDefinitionIndex i2c::functions::MetadataCache_GetExportedTypeFromIndex(TypeDefinitionIndex index) noexcept {
     CheckS_GlobalMetadata();
     if (index < 0 ||
         static_cast<size_t>(index) >= static_cast<size_t>(s_GlobalMetadataHeader->exportedTypeDefinitions.size) / sizeof(TypeDefinitionIndex)) {
@@ -495,7 +495,7 @@ TypeDefinitionIndex i2c::functions::MetadataCache_GetExportedTypeFromIndex(TypeD
     return *(exportedTypes + index);
 }
 
-Il2CppClass* i2c::functions::MetadataCache_GetNestedTypeFromIndex(NestedTypeIndex index) {
+Il2CppClass* i2c::functions::MetadataCache_GetNestedTypeFromIndex(NestedTypeIndex index) noexcept {
     CheckS_GlobalMetadata();
     if (index < 0 || static_cast<size_t>(index) >= static_cast<size_t>(s_GlobalMetadataHeader->nestedTypes.size) / sizeof(TypeDefinitionIndex)) {
         return NULL;
@@ -505,7 +505,7 @@ Il2CppClass* i2c::functions::MetadataCache_GetNestedTypeFromIndex(NestedTypeInde
     return i2c::functions::GlobalMetadata_GetTypeInfoFromTypeDefinitionIndex(nestedTypeIndices[index]);
 }
 
-TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2CppTypeDefinition const* typeDefinition) {
+TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2CppTypeDefinition const* typeDefinition) noexcept {
     CheckS_GlobalMetadata();
     auto const& typeDefinitions = decoded_type_definitions();
     if (!typeDefinition || typeDefinition < typeDefinitions.data() || typeDefinition >= typeDefinitions.data() + typeDefinitions.size()) {
@@ -514,7 +514,7 @@ TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2C
     return static_cast<TypeDefinitionIndex>(typeDefinition - typeDefinitions.data());
 }
 
-TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2CppClass const* klass) {
+TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2CppClass const* klass) noexcept {
     if (!klass || !klass->typeMetadataHandle) {
         return kTypeDefinitionIndexInvalid;
     }
@@ -522,7 +522,7 @@ TypeDefinitionIndex i2c::functions::MetadataCache_GetIndexForTypeDefinition(Il2C
     return metadata_row_index(s_GlobalMetadataHeader->typeDefinitions, klass->typeMetadataHandle);
 }
 
-GenericParameterIndex i2c::functions::MetadataCache_GetGenericParameterIndexFromParameter(Il2CppMetadataGenericParameterHandle handle) {
+GenericParameterIndex i2c::functions::MetadataCache_GetGenericParameterIndexFromParameter(Il2CppMetadataGenericParameterHandle handle) noexcept {
     if (!handle) {
         return kGenericParameterIndexInvalid;
     }
@@ -530,11 +530,11 @@ GenericParameterIndex i2c::functions::MetadataCache_GetGenericParameterIndexFrom
     return metadata_row_index(s_GlobalMetadataHeader->genericParameters, handle);
 }
 
-Il2CppTypeDefinition const* i2c::functions::MetadataCache_GetTypeDefinition(Il2CppClass* klass) {
+Il2CppTypeDefinition const* i2c::functions::MetadataCache_GetTypeDefinition(Il2CppClass* klass) noexcept {
     return MetadataCache_GetTypeDefinitionFromIndex(MetadataCache_GetIndexForTypeDefinition(klass));
 }
 
-GenericParameterIndex i2c::functions::MetadataCache_GetGenericContainerIndex(Il2CppClass* klass) {
+GenericParameterIndex i2c::functions::MetadataCache_GetGenericContainerIndex(Il2CppClass* klass) noexcept {
     CheckS_GlobalMetadata();
     auto td = MetadataCache_GetTypeDefinition(klass);
     if (td) {
@@ -543,7 +543,7 @@ GenericParameterIndex i2c::functions::MetadataCache_GetGenericContainerIndex(Il2
     return 0;
 }
 
-char* i2c::functions::Type_GetName(Il2CppType const* type, Il2CppTypeNameFormat format) {
+char* i2c::functions::Type_GetName(Il2CppType const* type, Il2CppTypeNameFormat format) noexcept {
     if (!_Type_GetName_) {
         return nullptr;
     }
@@ -809,7 +809,7 @@ static void find_class_get_ptr_class(Paper::LoggerContext const& logger) {
  * - get_corlib (XREF_FOUND)
  *   - PC Address<1,1> -> defaults
  */
-void i2c::functions::find_il2cpp_defaults(Paper::LoggerContext const& logger) {
+void i2c::functions::find_il2cpp_defaults(Paper::LoggerContext const& logger) noexcept {
 #ifdef UNITY_6
     auto pcAddr = cs::getpcaddr<1, 1>(reinterpret_cast<uint32_t*>(get_corlib));
     defaults = reinterpret_cast<decltype(defaults)>(std::get<2>(*pcAddr));
@@ -822,7 +822,7 @@ void i2c::functions::find_il2cpp_defaults(Paper::LoggerContext const& logger) {
 
 #if !defined(UNITY_2019) && !defined(UNITY_2021)
 
-void i2c::functions::find_s_Assemblies(Paper::LoggerContext const& logger) {
+void i2c::functions::find_s_Assemblies(Paper::LoggerContext const& logger) noexcept {
 #ifdef UNITY_6
     auto Assembly_GetImage = cs::find_nth_b<1>(reinterpret_cast<const uint32_t*>(domain_assembly_open));
     auto pcAddr = cs::getpcaddr<1, 1>(*Assembly_GetImage);
@@ -836,7 +836,7 @@ void i2c::functions::find_s_Assemblies(Paper::LoggerContext const& logger) {
 #endif
 }
 
-Il2CppAssemblyVector* i2c::functions::Assembly_GetAllAssemblies() {
+Il2CppAssemblyVector* i2c::functions::Assembly_GetAllAssemblies() noexcept {
     return s_Assemblies;
 }
 #endif

@@ -8,18 +8,18 @@
 
 namespace i2c::threading {
     static inline thread_local JNIEnv* env;
-    static inline int current_thread_id() {
+    static inline int current_thread_id() noexcept {
         return gettid();
     }
 
     /// @brief gets whether the current thread is attached to il2cpp
     /// @return true for attached, false for not attached
-    static inline bool is_thread_attached() {
+    static inline bool is_thread_attached() noexcept {
         functions::initialize();
         return functions::thread_current() != nullptr;
     }
 
-    static inline Il2CppThread* attach_thread() {
+    static inline Il2CppThread* attach_thread() noexcept {
         logger.info("Attaching thread {}", current_thread_id());
         functions::initialize();
         // il2cpp attach
@@ -30,7 +30,7 @@ namespace i2c::threading {
         return thread;
     }
 
-    static inline void detach_thread(Il2CppThread* thread) {
+    static inline void detach_thread(Il2CppThread* thread) noexcept {
         logger.info("Detaching thread {}", current_thread_id());
         // il2cpp detach
         functions::initialize();

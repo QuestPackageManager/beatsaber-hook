@@ -7,7 +7,7 @@
 TEST(task_completion_source_vector_result) {
     using Vector3 = ValueW<3 * sizeof(float), "UnityEngine", "Vector3">;
     auto* definition = i2c::find_class({"System.Threading.Tasks", "TaskCompletionSource`1"});
-    auto* source_class = i2c::make_generic(definition, {i2c::class_of<Vector3>()});
+    auto* source_class = i2c::value_or_throw(i2c::make_generic(definition, {i2c::class_of<Vector3>()}));
     safe_ptr<Il2CppObject*, false> source(i2c::new_ctor(source_class));
     safe_ptr<Il2CppObject*, false> task(i2c::run_method<Il2CppObject*>(source.ptr(), "get_Task"));
     if (i2c::run_method<bool>(task.ptr(), "get_IsCompleted")) {

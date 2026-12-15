@@ -83,7 +83,11 @@ namespace i2c {
                 }
             }
             if (method_info->is_generic) {
-                method_info = make_generic(method_info, {class_of<TArgs>()...});
+                auto inflated = make_generic(method_info, {class_of<TArgs>()...});
+                if (!inflated) {
+                    return result_or_throw<T>(std::move(inflated).error());
+                }
+                method_info = *inflated;
             }
             // Invoke the method with runtime_invoke - using the method pointer would be more performant,
             // but much more effort to catch and handle exceptions with their info.
@@ -273,7 +277,11 @@ namespace i2c {
         }
         Il2CppObject* obj;
         if constexpr (Manual) {
-            obj = create_manual(klass);
+            auto manual = create_manual(klass);
+            if (!manual) {
+                return result_or_throw<T>(std::move(manual).error());
+            }
+            obj = *manual;
         } else {
             functions::initialize();
             obj = functions::object_new(klass);
@@ -304,7 +312,7 @@ namespace i2c {
             if (!res) {
                 return T(std::unexpect, std::move(res.error()));
             } else {
-                inst = res.value();
+                inst = *res;
             }
         } else {
             inst = new_ctor<false, Manual>(class_of<T>(), std::forward<decltype(args)>(args)...);
@@ -320,7 +328,7 @@ namespace i2c {
     T new_ctor(auto&&... args) noexcept(i2c::is_result_v<T>) {
         T ret;
         if constexpr (is_result_v<T>) {
-            if (auto res = run_method<result<void>>(ret.value(), ".ctor", std::forward<decltype(args)>(args)...); !res) {
+            if (auto res = run_method<result<void>>(*ret, ".ctor", std::forward<decltype(args)>(args)...); !res) {
                 return T(std::unexpect, std::move(res.error()));
             }
         } else {

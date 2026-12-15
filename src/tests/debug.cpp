@@ -8,9 +8,11 @@ TEST(constructed_generic_map) {
     using namespace i2c::functions;
     initialize();
     auto* definition = class_from_name(get_corlib(), "System.Collections.Generic", "List`1");
-    auto* closed = definition ? i2c::make_generic(definition, {defaults->int32_class}) : nullptr;
+    auto constructed = definition ? i2c::make_generic(definition, {defaults->int32_class})
+                                  : i2c::result<Il2CppClass*>(std::unexpect, "List`1 definition not found");
+    auto* closed = constructed ? *constructed : nullptr;
     if (!closed || closed == definition || !closed->generic_class || closed->generic_class->cached_class != closed) {
-        LOG_FAIL("Could not construct List<int> from List<T>");
+        LOG_FAIL("Could not construct List<int> from List<T>: {}", constructed ? "not a distinct generic class" : constructed.error());
         return;
     }
 

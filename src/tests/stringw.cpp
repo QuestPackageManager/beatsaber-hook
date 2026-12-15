@@ -131,7 +131,7 @@ TEST(stringw_utf_conversion) {
         auto throws = [](auto&& f) {
             try {
                 f();
-            } catch (std::exception const&) {
+            } catch (i2c::trace_exception const&) {
                 return true;
             }
             return false;
@@ -183,7 +183,7 @@ TEST(stringw_utf_conversion) {
         try {
             std::string lone_s = StringW(std::u16string_view(lone, 6));
             check(lone_s.size() <= 6 * i2c::strs::max_utf8_per_utf16, "lone surrogates stay within size bound");
-        } catch (std::exception const&) {
+        } catch (i2c::trace_exception const&) {
         }
         char16_t const pair[] = {0xD83D, 0xDE00};
         check(static_cast<std::string>(StringW(std::u16string_view(pair, 2))) == "\xF0\x9F\x98\x80", "valid surrogate pair converts");

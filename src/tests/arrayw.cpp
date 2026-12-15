@@ -72,7 +72,7 @@ TEST(arrayw) {
         }
         auto opt_out = a.try_get(10);
         LOG_OK("a.try_get(10) has value -> {}", opt_out.has_value());
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Exception in at/try_get: {}", e.what());
     }
 
@@ -83,7 +83,7 @@ TEST(arrayw) {
         if (const_opt) {
             LOG_OK("const_a.try_get(1) -> {}", const_opt->get());
         }
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Exception in const at/try_get: {}", e.what());
     }
 

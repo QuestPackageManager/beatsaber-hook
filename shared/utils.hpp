@@ -22,11 +22,11 @@ namespace i2c {
         return arg;
     }
     template <typename T>
-    auto&& unwrap_optionals(std::optional<T>&& arg) {
+    auto&& unwrap_optionals(std::optional<T>&& arg) noexcept {
         return *arg;
     }
     template <typename T>
-    auto&& unwrap_optionals(std::expected<T, std::string>&& arg) {
+    auto&& unwrap_optionals(std::expected<T, std::string>&& arg) noexcept {
         if constexpr (std::is_void_v<T>) {
             return arg;
         } else {
@@ -88,9 +88,9 @@ namespace i2c {
     };
 
     // Restores an existing stringstream to a newly created state.
-    BS_HOOKS_EXPORT void reset_ss(std::stringstream& ss);
+    BS_HOOKS_EXPORT void reset_ss(std::stringstream& ss) noexcept;
     // Prints the given number of "tabs" as spaces to the given output stream.
-    BS_HOOKS_EXPORT void tabs(std::ostream& os, int tabs, int spacesPerTab = 2);
+    BS_HOOKS_EXPORT void tabs(std::ostream& os, int tabs, int spacesPerTab = 2) noexcept;
 
     // Whether U is ABI-equivalent to T: same representation, no value transformation, so a container of U
     // can be reinterpreted element-wise as a container of T. True by default only for identical types.
@@ -170,24 +170,24 @@ using method_ptr_t = TRet (T::*)(TArgs...);
 
 // Creates all directories for a provided file path
 // Ex: /sdcard/Android/data/something/files/libs/
-BS_HOOKS_EXPORT int mkpath(std::string_view file_path);
+BS_HOOKS_EXPORT int mkpath(std::string_view file_path) noexcept;
 // Reads all of the text of a file at the given filename. If the file does not exist, returns an empty string.
-BS_HOOKS_EXPORT std::string readfile(std::string_view filename);
+BS_HOOKS_EXPORT std::string readfile(std::string_view filename) noexcept;
 // Reads all bytes from the provided file at the given filename. If the file does not exist, returns an empty vector.
-BS_HOOKS_EXPORT std::vector<char> readbytes(std::string_view filename);
+BS_HOOKS_EXPORT std::vector<char> readbytes(std::string_view filename) noexcept;
 // Writes all of the text to a file at the given filename. Returns true on success, false otherwise
-BS_HOOKS_EXPORT bool writefile(std::string_view filename, std::string_view text);
+BS_HOOKS_EXPORT bool writefile(std::string_view filename, std::string_view text) noexcept;
 // Deletes a file at the given filename. Returns true on success, false otherwise
-BS_HOOKS_EXPORT bool deletefile(std::string_view filename);
+BS_HOOKS_EXPORT bool deletefile(std::string_view filename) noexcept;
 // Returns if a file exists and can be written to / read from
-BS_HOOKS_EXPORT bool fileexists(std::string_view filename);
+BS_HOOKS_EXPORT bool fileexists(std::string_view filename) noexcept;
 // Returns if a directory exists and can be written to / read from
-BS_HOOKS_EXPORT bool direxists(std::string_view dirname);
+BS_HOOKS_EXPORT bool direxists(std::string_view dirname) noexcept;
 
 /// @brief Returns a path to the persistent data directory for ID.
 /// @param id The id to find a path for.
 /// @return The path to the directory.
-BS_HOOKS_EXPORT std::string get_data_dir(std::string_view id);
+BS_HOOKS_EXPORT std::string get_data_dir(std::string_view id) noexcept;
 
 /// @brief Returns a path to the persistent data directory for the provided const ModInfo&.
 /// @param info The const ModInfo& to find a path for.
@@ -199,7 +199,7 @@ inline std::string get_data_dir(modloader::ModInfo const& info) {
 /// @brief Returns a path to the persistent configuration file for ID.
 /// @param id The id to find a path for.
 /// @return The path to the config.
-BS_HOOKS_EXPORT std::string get_config_path(std::string_view id);
+BS_HOOKS_EXPORT std::string get_config_path(std::string_view id) noexcept;
 
 /// @brief Returns a path to the persistent configuration file for the provided const ModInfo&.
 /// @param info The const ModInfo& to find a path for.

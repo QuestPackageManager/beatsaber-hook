@@ -44,7 +44,7 @@ TEST(queue_hook) {
 
         UNINSTALL_HOOK(i2c::logger, queue_minfo_test);
         LOG_OK("MethodInfo hook uninstalled");
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Error during hook test: {}", e.what());
         return;
     }

@@ -36,30 +36,29 @@ namespace i2c {
     BS_HOOKS_EXPORT Il2CppReflectionType* get_system_type(Il2CppType const* type) noexcept;
 
     // Function made by zoller27osu, modified by Sc2ad
-    BS_HOOKS_EXPORT Il2CppClass* make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args);
+    BS_HOOKS_EXPORT i2c::result<Il2CppClass*> make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args) noexcept;
 
     // Gets the standard class name of an Il2CppClass*
-    BS_HOOKS_EXPORT std::string class_standard_name(Il2CppClass const* klass, bool generics = true);
+    BS_HOOKS_EXPORT std::string class_standard_name(Il2CppClass const* klass, bool generics = true) noexcept;
 
     // Gets a C# name of a type
-    BS_HOOKS_EXPORT char const* type_simple_name(Il2CppType const* type);
+    BS_HOOKS_EXPORT char const* type_simple_name(Il2CppType const* type) noexcept;
 
     // Returns if a type can be converted to another, optionally ignoring byrefs if not as args
-    BS_HOOKS_EXPORT bool is_convertible_from(Il2CppType const* to, Il2CppType const* from, bool args = false);
+    BS_HOOKS_EXPORT bool is_convertible_from(Il2CppType const* to, Il2CppType const* from, bool args = false) noexcept;
 
     enum struct match { none, convertible, exact };
 
     // Checks if all given parameters can be converted to the parameters of a method
-    BS_HOOKS_EXPORT match param_match(MethodInfo const* method, i2c::view<Il2CppClass const*> gen_types, i2c::view<Il2CppType const*> arg_types);
+    BS_HOOKS_EXPORT match param_match(MethodInfo const* method, i2c::view<Il2CppClass const*> gen_types, i2c::view<Il2CppType const*> arg_types) noexcept;
 
     // Instantiates a generic MethodInfo* from the provided Il2CppClasses
-    BS_HOOKS_EXPORT MethodInfo const* make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types);
+    BS_HOOKS_EXPORT i2c::result<MethodInfo const*> make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) noexcept;
 
     /// @brief Manually creates an instance of the provided Il2CppClass*. Must be freed using gc_free_specific!
     /// The created instance's type initializer will NOT execute on another thread! Be warned!
     /// @param klass The Il2CppClass* to create an instance of.
-    /// @return The created instance, or nullptr if it failed for any reason.
-    BS_HOOKS_EXPORT Il2CppObject* create_manual(Il2CppClass const* klass);
+    BS_HOOKS_EXPORT i2c::result<Il2CppObject*> create_manual(Il2CppClass const* klass) noexcept;
 
     namespace type_markers {
         template <typename T>
@@ -352,7 +351,7 @@ namespace i2c {
             static Il2CppClass* gen_inst = nullptr;                                  \
             if (!gen_inst) {                                                         \
                 auto base = i2c::get_class_from_name(namespaze, name);               \
-                gen_inst = i2c::make_generic(base, {no_arg_class<TArgs>::get()...}); \
+                gen_inst = i2c::make_generic(base, {no_arg_class<TArgs>::get()...}).value_or(nullptr); \
             }                                                                        \
             return gen_inst;                                                         \
         }                                                                            \
@@ -364,7 +363,7 @@ namespace i2c {
             static Il2CppClass* gen_inst = nullptr;                                  \
             if (!gen_inst) {                                                         \
                 auto base = i2c::get_class_from_name(namespaze, name);               \
-                gen_inst = i2c::make_generic(base, {no_arg_class<TArgs>::get()...}); \
+                gen_inst = i2c::make_generic(base, {no_arg_class<TArgs>::get()...}).value_or(nullptr); \
             }                                                                        \
             return gen_inst;                                                         \
         }                                                                            \

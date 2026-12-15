@@ -180,7 +180,7 @@ TEST(listw) {
         std::span<int const> converted_const_span = const_arr;
         LOG_OK("Converted const ListW to std::span<const>, size -> {}", converted_const_span.size());
 
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("ListW test failed: {}", e.what());
     }
 }

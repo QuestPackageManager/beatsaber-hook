@@ -89,7 +89,7 @@ TEST(byref_readonly) {
             return;
         }
         LOG_OK("Readonly by_ref storage, conversion and metadata");
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Readonly by_ref metadata failed: {}", e.what());
     }
 }
@@ -189,7 +189,7 @@ TEST(byref_readonly_quaternion_invocation) {
             return;
         }
         LOG_OK("Readonly Quaternion lookup and invocation with const and temporary arguments");
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Readonly Quaternion invocation failed: {}", e.what());
     }
 }
@@ -214,7 +214,7 @@ TEST(byref_helpers) {
         int local2 = 456;
         by_ref<int> br2(local);
         br2 = local2;
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Exception during by_ref tests: {}", e.what());
     } catch (...) {
         LOG_FAIL("Unknown exception during by_ref tests");

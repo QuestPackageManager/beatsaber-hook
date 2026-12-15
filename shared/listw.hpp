@@ -233,7 +233,7 @@ struct ListW {
         return std::distance(begin(), itr);
     }
 
-    void clear() {
+    void clear() noexcept {
         val->_version++;
         if constexpr (i2c::type_check::ref_type<T>) {
             if (size() > 0) {
@@ -282,7 +282,7 @@ struct ListW {
         if (index < 0) {
             return false;
         }
-        erase_at(index.value());
+        erase_at(static_cast<il2cpp_array_size_t>(index));
         return true;
     }
 
