@@ -151,7 +151,7 @@ TEST(safeptr_unity_gameobject) {
     Il2CppObject* game_obj = nullptr;
     try {
         game_obj = i2c::new_ctor({"UnityEngine", "GameObject"}, StringW("TestObject"));
-    } catch (std::exception& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Exception thrown while creating GameObject: {}", e.what());
         return;
     }
@@ -166,14 +166,14 @@ TEST(safeptr_unity_gameobject) {
         add_rect_transform_method = i2c::make_generic(add_rect_transform_method, {i2c::class_of<UnityEngine::RectTransform*>()});
         i2c::run_method(game_obj, add_rect_transform_method);
         LOG_OK("Added RectTransform component to GameObject");
-    } catch (std::exception& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Exception thrown while adding RectTransform: {}", e.what());
     }
 
     Il2CppObject* transform = nullptr;
     try {
         transform = i2c::run_method<Il2CppObject*>(go_ptr.ptr(), "get_transform");
-    } catch (std::exception& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Exception thrown in get_transform: {}", e.what());
         return;
     }
@@ -188,7 +188,7 @@ TEST(safeptr_unity_gameobject) {
     try {
         i2c::run_method({"UnityEngine", "Object"}, "DestroyImmediate", game_obj);
         LOG_OK("Destroyed GameObject");
-    } catch (std::exception& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Exception thrown while destroying GameObject: {}", e.what());
     }
 

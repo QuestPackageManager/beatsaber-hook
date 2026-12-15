@@ -1,4 +1,5 @@
 #include "config.hpp"
+#include "exceptions.hpp"
 #include "tests.hpp"
 #include "scotland2/modloader.h"
 
@@ -21,6 +22,8 @@ extern "C" BS_HOOKS_EXPORT void late_load() {
     for (auto const& test : tests) {
         try {
             test();
+        } catch (i2c::trace_exception const& e) {
+            logger.error("Exception in test: {}", e.what());
         } catch (std::exception const& e) {
             logger.error("Exception in test: {}", e.what());
         } catch (...) {

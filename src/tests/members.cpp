@@ -16,7 +16,7 @@ TEST(basic_creation_and_methods) {
         LOG_OK("Created System.Object: {}", fmt::ptr(obj));
         auto str = i2c::run_method<StringW>(obj, "ToString");
         LOG_OK("Object.ToString() returned object ptr: {}", fmt::ptr(str.convert()));
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Object.ToString() test failed: {}", e.what());
     }
 
@@ -34,7 +34,7 @@ TEST(basic_creation_and_methods) {
 
         auto concat = i2c::run_method<StringW>({"System", "String"}, "Concat", s1, s2);
         LOG_OK("String.Concat succeeded, result ptr: {}", fmt::ptr(concat.convert()));
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("String.Concat failed: {}", e.what());
     }
 }
@@ -47,7 +47,7 @@ TEST(runmethodrethrow_on_throwing_method) {
         // System.Int32.Parse will throw FormatException for non-numeric input
         auto val = i2c::run_method<int>({"System", "Int32"}, "Parse", StringW("notanint"));
         LOG_FAIL("Unexpected success from Int32.Parse, value: {}", val);
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_OK("Caught exception from Int32.Parse: {}", e.what());
     }
 }
@@ -85,14 +85,14 @@ TEST(get_set_field_on_non_generic) {
                 auto new_val = i2c::get_field<int>(instance, f_name);
                 LOG_OK("Read back field '{}' -> {}", f_name, new_val);
                 return;  // done with first successful candidate
-            } catch (std::exception const&) {
+            } catch (i2c::trace_exception const&) {
                 // Field not found, try next one
                 continue;
             }
         }
 
         LOG_FAIL("No suitable int field found on StringBuilder from candidates");
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("StringBuilder test failed: {}", e.what());
     }
 }
@@ -124,7 +124,7 @@ TEST(property_get_set) {
             auto new_len_res = i2c::get_property<i2c::result<int>>(sb, "Length");
             LOG_OK("StringBuilder.Length after set -> {}", new_len_res);
         }
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("StringBuilder property tests failed: {}", e.what());
     }
 
@@ -140,7 +140,7 @@ TEST(property_get_set) {
         LOG_OK("Called List<int>.Add(10)");
         auto cnt = i2c::get_property<int>(list_instance, "Count");
         LOG_OK("List<int>.Count -> {}", cnt);
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("List<int> property test failed: {}", e.what());
     }
 }
@@ -165,7 +165,7 @@ TEST(missing_field) {
         } else {
             LOG_OK("Setting field 'NotReal' failed safely: {}", set_res.error());
         }
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Missing field test failed: {}", e.what());
     }
 }
@@ -190,7 +190,7 @@ TEST(missing_property) {
         } else {
             LOG_OK("Setting property 'NotReal' failed safely: {}", set_res.error());
         }
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Missing property test failed: {}", e.what());
     }
 }
@@ -208,7 +208,7 @@ TEST(missing_method) {
         } else {
             LOG_OK("Running method 'NotReal' failed safely: {}", res.error());
         }
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Missing method test failed: {}", e.what());
     }
 }
@@ -329,7 +329,7 @@ TEST(boxed_value_type_invoke_and_fields) {
         if (!tested_field) {
             LOG_FAIL("No suitable int field found on StringBuilder for boxed set_field test");
         }
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Boxed value type test failed: {}", e.what());
     }
 }

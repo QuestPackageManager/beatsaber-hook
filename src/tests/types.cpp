@@ -87,7 +87,7 @@ TEST(class_of_checks) {
             LOG_FAIL("Element class for Array<Il2CppObject*>* is not Il2CppObject* as expected");
             LOG_FAIL("element class -> {} | Il2CppObject* -> {}", fmt::ptr(elem_k), fmt::ptr(i2c::class_of<Il2CppObject*>()));
         }
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("class_of checks failed: {}", e.what());
     }
 }
@@ -100,7 +100,7 @@ TEST(arrays_and_generics) {
         auto obj_klass = i2c::find_class({"System", "Object"});
         auto* arr = i2c::functions::array_new(obj_klass, 3);
         LOG_OK("Created System.Object[]: {}", fmt::ptr(arr));
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("System.Object klass not found, skipping array creation: {}", e.what());
     }
 
@@ -108,7 +108,7 @@ TEST(arrays_and_generics) {
         // Check for generic List<T> class presence (without instantiation)
         auto list_klass = i2c::find_class({"System.Collections.Generic", "List`1"});
         LOG_OK("Found generic type List`1: {}", fmt::ptr(list_klass));
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Generic List`1 not found in assemblies: {}", e.what());
     }
 
@@ -118,11 +118,12 @@ TEST(arrays_and_generics) {
         auto int_klass = i2c::find_class({"System", "Int32"});
 
         // Make List<int> generic class
-        auto* generic_list_klass = i2c::make_generic(list_klass, {int_klass});
-        if (!generic_list_klass) {
-            LOG_FAIL("Could not make List<int> generic class");
+        auto generic_list = i2c::try_make_generic(list_klass, {int_klass});
+        if (!generic_list) {
+            LOG_FAIL("Could not make List<int> generic class: {}", generic_list.error());
             return;
         }
+        auto* generic_list_klass = *generic_list;
 
         // Create instance of List<int>
         auto list_instance = i2c::new_ctor(generic_list_klass);
@@ -150,7 +151,7 @@ TEST(arrays_and_generics) {
 
         auto invalid_try_cast = i2c::try_cast<Il2CppString*>(list_instance);
         LOG_OK("try_cast to string -> {}", fmt::ptr(invalid_try_cast));
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("List<int> test failed: {}", e.what());
     }
 }
@@ -227,7 +228,7 @@ TEST(generic_array_param_match) {
         } else {
             LOG_FAIL("Array.Empty<int>() failed");
         }
-    } catch (std::exception const& e) {
+    } catch (i2c::trace_exception const& e) {
         LOG_FAIL("Generic array param_match test failed: {}", e.what());
     }
 }
