@@ -68,7 +68,7 @@ Note that `std::optional<T>` is **not** interchangeable with `i2c::result<T>` he
 
 Every function `libbeatsaber-hook.so` exports is `noexcept`. A failure in an exported function comes back in band: as an `i2c::result<T>`, or as a logged sentinel value (`nullptr` / `false` / empty). No exception crosses the library boundary in either direction.
 
-The throwing half of the API is therefore header-only: it is instantiated inside your mod, so its throw and its `catch` are your DSO's own code. What it throws is a type beatsaber-hook vendors — declared in `shared/` with an out-of-line key function, so its typeinfo and vtable are emitted once, by `libbeatsaber-hook.so` (`i2c::trace_exception`) — and never a libc++ or header-only-library type such as `std::bad_optional_access` or `utf8::exception`, whose typeinfo is duplicated per DSO. A std exception that beatsaber-hook can hit (an allocation, a parse, a lock) is turned into an `i2c::result` error or wrapped instead of forwarded. See [ABI and symbol visibility](#abi-and-symbol-visibility) for what this means across a `.so` boundary, and the contract at the top of `shared/exceptions.hpp`.
+The throwing half of the API is therefore header-only: it is instantiated inside your mod, so its throw and its `catch` are your DSO's own code, and it throws only types beatsaber-hook vendors (`i2c::trace_exception`) rather than libc++-only types such as `std::bad_optional_access`, whose typeinfo is duplicated per DSO.
 
 Two consequences when you add to the library, and the same rules if you export symbols from your own mod:
 
@@ -83,13 +83,7 @@ The library is built with hidden visibility. Every out-of-line declaration in `s
 
 Capstone symbols are intentionally exported: the public `capstone.hpp` exposes Capstone types and inline helpers that call `cs_malloc`/`cs_disasm_iter`/`cs_free`, so `libbeatsaber-hook.so` acts as the shared Capstone provider and mods must use matching Capstone headers/ABI.
 
-C++ exceptions stay inside the DSO that threw them. `libbeatsaber-hook.so` exports no libc++abi (`__cxa_*`, `__gxx_personality_v0`) and no `std::` exception typeinfo, so beatsaber-hook and every mod each run a private libc++abi copy. Sharing one runtime would make an exception catchable across a boundary — a `catch` matches on `typeinfo` object identity, and libc++abi keeps the in-flight exception and the handler chain in its own globals — but the library does not take that role. Instead:
-
-- failure that a caller must see comes back as an `i2c::result<T>` or a logged sentinel value, not as an exception,
-- the APIs that do throw are header-only, so their `throw` and their `catch` are compiled into the same mod, and
-- the types beatsaber-hook throws are its own: declared in `shared/` with an out-of-line key function, so the typeinfo and vtable are emitted once, by `libbeatsaber-hook.so`. `i2c::trace_exception` is one. A type vendored like this is catchable by its own type from any DSO, while its `std::` base classes are not — `catch (std::exception&)` around another DSO's throw does not match — so catch vendored exceptions by their own type.
-
-A std exception that a mod's own code can produce (a container's `std::bad_alloc`, a `std::system_error` from `std::thread`) stays between that mod and the STL. What beatsaber-hook never does is pass one across the library boundary: code that can hit one returns an `i2c::result` error or wraps it in a vendored type.
+One consequence of hiding libc++abi is that each DSO runs a private copy, so a C++ exception is not catchable across a `.so` boundary: a `catch` matches on `typeinfo` object identity, and libc++abi keeps the in-flight exception in its own globals. `i2c::trace_exception` is the exception to that — declared in `shared/` with an out-of-line key function, so its typeinfo and vtable are emitted once, by `libbeatsaber-hook.so`, and a mod can catch it from any DSO. Catch it by its own type, not as `std::exception&`: the `std::` bases have per-DSO typeinfo, so they never match another DSO's throw. A std exception stays between the DSO that hit it and the STL. The full contract is at the top of `shared/exceptions.hpp`.
 
 Mods should hide their own statically linked C++ archives the same way, so nothing binds to another DSO's copy:
 

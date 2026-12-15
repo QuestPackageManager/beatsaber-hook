@@ -82,8 +82,7 @@ Il2CppString* i2c::strs::alloc_str(std::u16string_view str) noexcept {
 ///      usually converts to fewer UTF-16 units.
 ///   3. build_string copies exactly those units into a new il2cpp string with one string_new_utf16 call. The buffer
 ///      is then freed, so the builder must not keep `buf`.
-/// A failed builder means no string is created; the error is returned, never thrown, so this stays usable from the
-/// `noexcept` functions libbeatsaber-hook.so exports.
+/// A failed builder means no string is created; the error is returned, not thrown.
 ///
 /// Building in a temporary buffer costs one extra memcpy, but is much cheaper than allocating the il2cpp string up
 /// front through String.CreateString via runtime_invoke (method lookup, boxed arguments).
@@ -97,7 +96,6 @@ static i2c::result<Il2CppString*> build_string(std::size_t const max_units, F&& 
         i2c::functions::initialize();
         return i2c::functions::string_new_utf16(buf, static_cast<int32_t>(*len));
     };
-    // The builder is called with a temporary buffer of max_units code units. The buffer is only valid during the call.
     return i2c::strs::detail::with_u16_buffer(max_units, make_string);
 }
 

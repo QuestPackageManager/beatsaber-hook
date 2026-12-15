@@ -82,28 +82,12 @@ function(shared_setup TARGET)
 
     # Every statically linked C++ archive is hidden, for this library and for targets built the way a mod is:
     # nobody here provides C++ runtime symbols, so beatsaber-hook and every mod each use a private libc++,
-    # libc++abi and unwinder.
+    # libc++abi and unwinder. Consequently no exception may cross a .so boundary, which is what the API shape
+    # documented in shared/exceptions.hpp guarantees: noexcept exports, header-only throwing APIs.
     #
-    # An exception can only be caught across a DSO boundary if both sides share one libc++abi: libc++abi keeps
-    # the in-flight exception, the handler chain and the caught-exception stack in its own globals, and a catch
-    # matches on typeinfo object identity, not on the type name. Rather than become the process's runtime
-    # provider, beatsaber-hook avoids the boundary instead:
-    #   * its exported functions are noexcept and report failure in band, as an i2c::result or a logged
-    #     sentinel, so no exception is thrown across it;
-    #   * the APIs that do throw are header-only, so they throw from a mod's own code into that mod's own
-    #     catch;
-    #   * those throw only types beatsaber-hook vendors: declared in shared/ with an out-of-line key function,
-    #     so their typeinfo and vtable have exactly one definition, in libbeatsaber-hook.so
-    #     (i2c::trace_exception is one). Such a type is catchable by its own type from any DSO; its std:: base
-    #     classes are not, since their typeinfo is per-DSO.
-    #   * a std exception (std::bad_alloc, std::out_of_range, std::system_error, ...) is never forwarded across
-    #     the boundary: code that can hit one turns it into an i2c::result error or wraps it in a vendored type.
-    #
-    # Capstone is deliberately NOT excluded: shared/capstone.hpp exposes Capstone types (cs_insn,
-    # csh, arm64_reg) and inline helpers that call cs_malloc/cs_disasm_iter/cs_free, and
-    # beatsaber-hook's out-of-line cs::* helpers consume cs_insn*. libbeatsaber-hook.so exports its
-    # Capstone copy so mods using that public API resolve those symbols from it, and must match the
-    # Capstone headers/ABI it was built with.
+    # Capstone is deliberately NOT excluded: shared/capstone.hpp exposes Capstone types (cs_insn, csh,
+    # arm64_reg) and inline helpers that call cs_malloc/cs_disasm_iter/cs_free, so libbeatsaber-hook.so acts as
+    # the shared Capstone provider and mods must match the Capstone headers/ABI it was built with.
     target_link_options(${TARGET} PRIVATE
         -Wl,--exclude-libs,libc++_static.a
         -Wl,--exclude-libs,libc++abi.a

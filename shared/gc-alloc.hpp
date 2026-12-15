@@ -24,8 +24,7 @@ namespace i2c {
         template <typename U>
         constexpr bool operator==(gc_allocator<U> const&) const noexcept { return true; }
 
-        // Allocates `count` elements from the GC and reports failure in band. Nothing here throws: the API it
-        // calls is exported `noexcept`, and the il2cpp entry points it goes through are C.
+        // Allocates `count` elements from the GC, reporting failure in band.
         [[nodiscard]] i2c::result<T*> try_allocate(std::size_t count) const noexcept {
             if (count == 0) return static_cast<T*>(nullptr);
             if (count > std::numeric_limits<std::size_t>::max() / sizeof(T))
@@ -42,10 +41,10 @@ namespace i2c {
             return memory;
         }
 
-        // Same, reporting failure the way the allocator named requirements demand: std::bad_alloc, or
-        // std::bad_array_new_length for a count no object array of T can have. A container treats anything else
-        // as a contract violation, so this is try_allocate plus that throw and nothing more. It is header-only,
-        // so the throw and the container's catch are compiled into the same DSO and see the same typeinfo.
+        // The same failure, reported the way the allocator named requirements demand: a container treats anything
+        // other than memory or std::bad_alloc (std::bad_array_new_length for a count no array of T can have) as a
+        // contract violation, so the throw cannot be traded for a result here. Header-only, so the throw and the
+        // container's catch share this DSO's typeinfo for the exception.
         [[nodiscard]] T* allocate(std::size_t count) const {
             if (count > std::numeric_limits<std::size_t>::max() / sizeof(T)) throw std::bad_array_new_length();
             auto memory = try_allocate(count);

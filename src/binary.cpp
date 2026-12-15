@@ -202,8 +202,8 @@ uintptr_t i2c::binary::find_unique_pattern(bool& multiple, uintptr_t dw_addr, ch
     return first_match_addr;
 }
 
-// Parses a hex address out of a /proc/self/maps field. Unlike std::stoul, std::from_chars reports a malformed field
-// through an error code instead of throwing, which is what a noexcept function has to do.
+// Parses a hex address out of a /proc/self/maps field. std::from_chars reports a malformed field through an error
+// code instead of throwing like std::stoul does.
 static bool parse_hex_addr(std::string_view text, uintptr_t& out) noexcept {
     auto const* first = text.data();
     auto const* last = first + text.size();
