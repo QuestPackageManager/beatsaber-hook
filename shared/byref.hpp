@@ -30,7 +30,7 @@ struct by_ref {
     constexpr T* operator->() noexcept { return ref; }
     constexpr T const* operator->() const noexcept { return ref; }
 
-    by_ref<T>& operator=(T& other) {
+    by_ref<T>& operator=(T& other) noexcept {
         ref = &other;
         return *this;
     }

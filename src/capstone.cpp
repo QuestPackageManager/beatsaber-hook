@@ -18,11 +18,11 @@ static void BS_HOOK_DLOPEN init_capstone() {
     valid = true;
 }
 
-csh cs::get_handle() {
+csh cs::get_handle() noexcept {
     return handle;
 }
 
-uint32_t* cs::readb(uint32_t const* addr) {
+uint32_t* cs::readb(uint32_t const* addr) noexcept {
     cs_insn* insns;
     // Read from addr, 1 instruction, with pc at addr, into insns.
     // TODO: consider using cs_disasm_iter
@@ -41,7 +41,7 @@ uint32_t* cs::readb(uint32_t const* addr) {
     return dst;
 }
 
-std::optional<uint32_t*> cs::bl_conv(cs_insn* insn) {
+std::optional<uint32_t*> cs::bl_conv(cs_insn* insn) noexcept {
     if (insn->id == ARM64_INS_BL) {
         // BL is pc + (imm << 2), capstone handles this
         return reinterpret_cast<uint32_t*>(insn->detail->arm64.operands[0].imm);
@@ -49,7 +49,7 @@ std::optional<uint32_t*> cs::bl_conv(cs_insn* insn) {
     return std::nullopt;
 }
 
-std::optional<uint32_t*> cs::b_conv(cs_insn* insn) {
+std::optional<uint32_t*> cs::b_conv(cs_insn* insn) noexcept {
     if (insn->id == ARM64_INS_B) {
         // B is pc + (imm << 2), capstone handles this
         return reinterpret_cast<uint32_t*>(insn->detail->arm64.operands[0].imm);
@@ -57,7 +57,7 @@ std::optional<uint32_t*> cs::b_conv(cs_insn* insn) {
     return std::nullopt;
 }
 
-std::optional<std::tuple<uint32_t*, arm64_reg, uint32_t*>> cs::pc_rel_conv(cs_insn* insn) {
+std::optional<std::tuple<uint32_t*, arm64_reg, uint32_t*>> cs::pc_rel_conv(cs_insn* insn) noexcept {
     using tup = std::tuple<uint32_t*, arm64_reg, uint32_t*>;
     switch (insn->id) {
         case ARM64_INS_ADR:
@@ -74,7 +74,7 @@ std::optional<std::tuple<uint32_t*, arm64_reg, uint32_t*>> cs::pc_rel_conv(cs_in
     }
 }
 
-std::optional<std::tuple<uint32_t*, arm64_reg, int64_t>> cs::reg_match_conv(cs_insn* match, arm64_reg to_match) {
+std::optional<std::tuple<uint32_t*, arm64_reg, int64_t>> cs::reg_match_conv(cs_insn* match, arm64_reg to_match) noexcept {
     // We need 1 to 2 operands, match 1 to 2 to register, determine dst reg from incoming instruction
     // For now, it's pretty common for add immediates, which have dst as first op, src 2nd, imm third
     auto& arm = match->detail->arm64;

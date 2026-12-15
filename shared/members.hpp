@@ -304,7 +304,7 @@ namespace i2c {
             if (!res) {
                 return T(std::unexpect, std::move(res.error()));
             } else {
-                inst = res.value();
+                inst = *res;
             }
         } else {
             inst = new_ctor<false, Manual>(class_of<T>(), std::forward<decltype(args)>(args)...);
@@ -320,7 +320,7 @@ namespace i2c {
     T new_ctor(auto&&... args) noexcept(i2c::is_result_v<T>) {
         T ret;
         if constexpr (is_result_v<T>) {
-            if (auto res = run_method<result<void>>(ret.value(), ".ctor", std::forward<decltype(args)>(args)...); !res) {
+            if (auto res = run_method<result<void>>(*ret, ".ctor", std::forward<decltype(args)>(args)...); !res) {
                 return T(std::unexpect, std::move(res.error()));
             }
         } else {

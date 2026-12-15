@@ -34,7 +34,7 @@ struct ArrayW {
     // @brief Create an ArrayW from a string_view, copying the contents into a new array
     template <typename CharT = T>
     requires(std::is_same_v<CharT, char> || std::is_same_v<CharT, wchar_t> || std::is_same_v<CharT, char16_t> || std::is_same_v<CharT, char32_t>)
-    constexpr ArrayW(std::basic_string_view<CharT> str) : ArrayW(str.size()) {
+    constexpr ArrayW(std::basic_string_view<CharT> str) noexcept : ArrayW(str.size()) {
         std::copy(str.begin(), str.end(), begin());
     }
 
@@ -43,14 +43,14 @@ struct ArrayW {
 #endif
 
     // Empty with size
-    ArrayW(il2cpp_array_size_t size) {
+    ArrayW(il2cpp_array_size_t size) noexcept {
         i2c::functions::initialize();
         val = reinterpret_cast<ptr>(i2c::functions::array_new(i2c::class_of<T>(), size));
     }
     // From initializer list
     template <typename U>
     requires(std::is_convertible_v<U, T>)
-    ArrayW(std::initializer_list<U> vals) : ArrayW(vals.size()) {
+    ArrayW(std::initializer_list<U> vals) noexcept : ArrayW(vals.size()) {
         std::copy(vals.begin(), vals.end(), begin());
     }
     // From container. Restricted to i2c::abi_convertible_to (not is_convertible_v), so this cannot be used to
@@ -58,7 +58,7 @@ struct ArrayW {
     // still allowing ABI-equivalent wrapper conversions (e.g. ArrayW<StringW> from std::vector<Il2CppString*>).
     template <typename U>
     requires(i2c::abi_convertible_to<U, T>)
-    ArrayW(i2c::view<U> vals) : ArrayW(vals.size()) {
+    ArrayW(i2c::view<U> vals) noexcept : ArrayW(vals.size()) {
         std::copy(vals.begin(), vals.end(), begin());
     }
     // Required because C++ cannot deduce the type inside a parameter if it also has to construct that parameter
@@ -75,13 +75,13 @@ struct ArrayW {
     constexpr ArrayW& operator=(ArrayW const&) noexcept = default;
     constexpr ArrayW& operator=(ArrayW&&) noexcept = default;
 
-    constexpr ArrayW& operator=(ptr rhs) {
+    constexpr ArrayW& operator=(ptr rhs) noexcept {
         this->val = rhs;
         return *this;
     }
     template <typename U>
     requires(std::is_convertible_v<U, T>)
-    constexpr ArrayW& operator=(ArrayW<U> rhs) {
+    constexpr ArrayW& operator=(ArrayW<U> rhs) noexcept {
         return operator=(static_cast<ptr>(rhs.val));
     }
 

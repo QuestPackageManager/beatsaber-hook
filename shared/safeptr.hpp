@@ -7,15 +7,15 @@
 namespace i2c::detail {
     /// @brief Adds to the reference count of an address. If the address does not exist, initializes a new entry for it to 1.
     /// @param addr The address to add.
-    BS_HOOKS_EXPORT void add_count(void* addr);
+    BS_HOOKS_EXPORT void add_count(void* addr) noexcept;
     /// @brief Decreases the reference count of an address. If the address has 1 or fewer references, erases it.
     /// @param addr The address to decrease.
     /// @return True only when this call removes the final reference, decided under the same lock as the decrement.
-    BS_HOOKS_EXPORT bool remove_count(void* addr);
+    BS_HOOKS_EXPORT bool remove_count(void* addr) noexcept;
     /// @brief Gets the reference count of an address, or 0 if no such address exists.
     /// @param addr The address to get the count of.
     /// @return The reference count of the provided address.
-    BS_HOOKS_EXPORT size_t get_count(void* addr);
+    BS_HOOKS_EXPORT size_t get_count(void* addr) noexcept;
 
     /// @brief Represents a smart pointer that has a reference count, which does NOT destroy the held instance on refcount reaching 0.
     /// @tparam T The type to wrap as a pointer.
@@ -25,13 +25,13 @@ namespace i2c::detail {
         explicit count_ptr() noexcept : ptr(nullptr) {}
         /// @brief Construct a count pointer from the provided pointer, adding to the reference count (if non-null) for the provided pointer.
         /// @param p The pointer to provide. May be null, which does nothing.
-        explicit count_ptr(T* p) : ptr(p) {
+        explicit count_ptr(T* p) noexcept : ptr(p) {
             if (p) {
                 add_count(p);
             }
         }
         /// @brief Copy constructor, copies and adds to the reference count for the held non-null pointer.
-        count_ptr(count_ptr<T> const& other) : ptr(other.ptr) {
+        count_ptr(count_ptr<T> const& other) noexcept : ptr(other.ptr) {
             if (ptr) {
                 add_count(ptr);
             }
@@ -42,12 +42,12 @@ namespace i2c::detail {
             other.ptr = nullptr;
         }
         /// @brief Copy assignment, emplaces the held pointer from the other instance, updating reference counts as necessary.
-        count_ptr& operator=(count_ptr const& other) {
+        count_ptr& operator=(count_ptr const& other) noexcept {
             emplace(other.ptr);
             return *this;
         }
         /// @brief Move assignment, moves the pointer and keeps the reference count the same.
-        count_ptr& operator=(count_ptr&& other) {
+        count_ptr& operator=(count_ptr&& other) noexcept {
             if (this != &other) {
                 if (ptr) {
                     remove_count(ptr);
@@ -65,7 +65,7 @@ namespace i2c::detail {
         }
         /// @brief Gets the reference count held by this pointer.
         /// @return The reference count for this pointer, or 0 if the held pointer is null.
-        size_t count() const {
+        size_t count() const noexcept {
             if (ptr) {
                 return get_count(ptr);
             }
@@ -73,7 +73,7 @@ namespace i2c::detail {
         }
         /// @brief Emplaces a new pointer into the shared pointer, decreasing the existing ref count as necessary.
         /// @param val The new pointer to replace the currently held one with.
-        inline void emplace(T* val) {
+        inline void emplace(T* val) noexcept {
             if (val == ptr) {
                 return;
             }
@@ -92,13 +92,13 @@ namespace i2c::detail {
 
         /// @brief Releases this reference, returning the pointer only if it was the last owner.
         /// The caller is responsible for destroying that pointer. Other owners keep it alive.
-        T* release_last() {
+        T* release_last() noexcept {
             auto* released = ptr;
             ptr = nullptr;
             return released && remove_count(released) ? released : nullptr;
         }
 
-        count_ptr& operator=(T* val) {
+        count_ptr& operator=(T* val) noexcept {
             emplace(val);
             return *this;
         }
@@ -266,7 +266,7 @@ struct safe_ptr {
 
     template <typename T2, bool U2>
     requires(std::is_convertible_v<T2, T> || std::is_same_v<T2, T>)
-    bool operator==(safe_ptr<T2, U2> const& other) const {
+    bool operator==(safe_ptr<T2, U2> const& other) const noexcept {
         if (!other || !(*this)) {
             return static_cast<bool>(other) == static_cast<bool>(*this);
         }
@@ -275,7 +275,7 @@ struct safe_ptr {
 
     template <typename T2 = T>
     requires(std::is_convertible_v<T2, T> || std::is_same_v<T2, T>)
-    bool operator==(T2 const other) const {
+    bool operator==(T2 const other) const noexcept {
         if (!other || !(*this)) {
             return static_cast<bool>(other) == static_cast<bool>(*this);
         }

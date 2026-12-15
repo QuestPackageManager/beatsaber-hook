@@ -110,7 +110,7 @@ Il2CppReflectionType* i2c::get_system_type(Il2CppType const* type) noexcept {
     return reinterpret_cast<Il2CppReflectionType*>(functions::type_get_object(type));
 }
 
-Il2CppClass* i2c::make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args) {
+Il2CppClass* i2c::make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass const*> args) noexcept {
     functions::initialize();
     auto class_type = RET_DEF_UNLESS(logger, get_system_type(klass));
 
@@ -126,7 +126,7 @@ Il2CppClass* i2c::make_generic(Il2CppClass const* klass, i2c::view<Il2CppClass c
         }
     }
 
-    auto reflection_type = RET_DEF_UNLESS(logger, run_method<Il2CppReflectionType*>(i2c::dynamic(class_type), "MakeGenericType", arg_types));
+    auto reflection_type = RET_DEF_UNLESS(logger, run_method<result<Il2CppReflectionType*>>(i2c::dynamic(class_type), "MakeGenericType", arg_types));
     auto ret = RET_DEF_UNLESS(logger, functions::class_from_system_type(reflection_type));
     return ret;
 }
@@ -154,7 +154,7 @@ static void generics_to_string(Il2CppGenericClass* gen_klass, std::ostream& os) 
     }
 }
 
-std::string i2c::class_standard_name(Il2CppClass const* klass, bool generics) {
+std::string i2c::class_standard_name(Il2CppClass const* klass, bool generics) noexcept {
     functions::initialize();
     std::stringstream ss;
     char const* namespaze = functions::class_get_namespace(klass);
@@ -180,7 +180,7 @@ std::string i2c::class_standard_name(Il2CppClass const* klass, bool generics) {
 static std::unordered_map<Il2CppClass*, char const*> type_names;
 static std::mutex type_names_lock;
 
-char const* i2c::type_simple_name(Il2CppType const* type) {
+char const* i2c::type_simple_name(Il2CppType const* type) noexcept {
     functions::initialize();
 
     type_names_lock.lock();
@@ -214,7 +214,7 @@ char const* i2c::type_simple_name(Il2CppType const* type) {
     }
 }
 
-bool i2c::is_convertible_from(Il2CppType const* to, Il2CppType const* from, bool args) {
+bool i2c::is_convertible_from(Il2CppType const* to, Il2CppType const* from, bool args) noexcept {
     RET_DEF_UNLESS(logger, to);
     RET_DEF_UNLESS(logger, from);
     if (args && to->byref && !from->byref) {
@@ -308,7 +308,7 @@ static Il2CppClass const* resolve_method_generic_class(
     }
 }
 
-i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass const*> gen_types, i2c::view<Il2CppType const*> arg_types) {
+i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass const*> gen_types, i2c::view<Il2CppType const*> arg_types) noexcept {
     if (method->parameters_count != arg_types.size()) {
         // logger.warn("Potential method match had wrong number of parameters {} (expected {})", method->parameters_count, arg_types.size());
         return match::none;
@@ -364,15 +364,18 @@ i2c::match i2c::param_match(MethodInfo const* method, i2c::view<Il2CppClass cons
     return identical ? match::exact : match::convertible;
 }
 
-MethodInfo const* i2c::make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) {
+MethodInfo const* i2c::make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) noexcept {
     // Ensure it exists and is generic
-    THROW_UNLESS(logger, method && method->is_generic);
+    if (!method || !method->is_generic) {
+        logger.error("Cannot make a generic from a null or non-generic MethodInfo: {}", fmt::ptr(method));
+        return nullptr;
+    }
     // Create the Il2CppReflectionMethod* from the MethodInfo* using the MethodInfo's type
     functions::initialize();
     auto method_object = functions::method_get_object(method, nullptr);
     if (!method_object) {
         logger.error("Failed to get ReflectionMethod from MethodInfo: {}", fmt::ptr(method));
-        THROW_UNLESS(logger, method_object);
+        return nullptr;
     }
     // Populate generic parameters into array
     ArrayW<Il2CppReflectionType*> types_array(types.size());
@@ -381,27 +384,27 @@ MethodInfo const* i2c::make_generic(MethodInfo const* method, i2c::view<Il2CppCl
         types_array[i] = get_system_type(klass);
         if (!types_array[i]) {
             logger.error("Failed to get type object from class: {}", class_standard_name(klass));
-            THROW_UNLESS(logger, types_array[i]);
+            return nullptr;
         }
         i++;
     }
     // Call instance function on method object to MakeGeneric
-    auto inflated_object = run_method<Il2CppReflectionMethod*>(i2c::dynamic(method_object), "MakeGenericMethod", types_array);
+    auto inflated_object = run_method<result<Il2CppReflectionMethod*>>(i2c::dynamic(method_object), "MakeGenericMethod", types_array);
     if (!inflated_object) {
-        logger.error("Failed to run MakeGenericMethod!");
-        THROW_UNLESS(logger, inflated_object);
+        logger.error("Failed to run MakeGenericMethod: {}", inflated_object.error());
+        return nullptr;
     }
     // Get MethodInfo* back from generic instantiated method
-    auto inflated = functions::method_get_from_reflection(inflated_object);
+    auto inflated = functions::method_get_from_reflection(*inflated_object);
     if (!inflated) {
-        logger.error("Got null MethodInfo* from Il2CppReflectionMethod: {}", fmt::ptr(inflated_object));
-        THROW_UNLESS(logger, inflated);
+        logger.error("Got null MethodInfo* from Il2CppReflectionMethod: {}", fmt::ptr(*inflated_object));
+        return nullptr;
     }
     // Return method to be invoked by caller
     return inflated;
 }
 
-Il2CppObject* i2c::create_manual(Il2CppClass const* klass) {
+Il2CppObject* i2c::create_manual(Il2CppClass const* klass) noexcept {
     if (!klass) {
         logger.error("Cannot create an object with a null class!");
         return nullptr;
@@ -419,7 +422,9 @@ Il2CppObject* i2c::create_manual(Il2CppClass const* klass) {
     // Call cctor, we don't bother making a new thread for the type initializer. BE WARNED!
     if (klass->has_cctor && !klass->cctor_finished_or_no_cctor && !klass->cctor_started) {
         obj->klass->cctor_started = true;
-        run_method(obj->klass, ".cctor");
+        if (auto res = run_method<result<>>(obj->klass, ".cctor"); !res) {
+            logger.error("Failed to run the class initializer of {}: {}", class_standard_name(klass), res.error());
+        }
         obj->klass->cctor_finished_or_no_cctor = true;
     }
     return obj;

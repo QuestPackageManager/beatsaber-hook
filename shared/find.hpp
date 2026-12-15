@@ -83,7 +83,7 @@ namespace i2c {
         // Used to determine if a method does not need to be type checked again, in run_method.
         constexpr bool type_checked() const { return std::holds_alternative<by_types>(data) || std::holds_alternative<MethodInfo const*>(data); }
 
-        constexpr std::optional<std::string_view> only_name() const {
+        constexpr std::optional<std::string_view> only_name() const noexcept {
             if (auto name = std::get_if<by_name>(&data)) {
                 return name->name;
             }
@@ -135,10 +135,10 @@ namespace i2c {
     BS_HOOKS_EXPORT FieldInfo* find_field(find_class_info const& class_info, find_field_info const& info) noexcept;
 
     // Forces API functions to find the class of a C# object at runtime, instead of using the C++ type.
-    constexpr Il2CppObject* dynamic(i2c::type_check::ptr_ref_type auto& instance) {
+    constexpr Il2CppObject* dynamic(i2c::type_check::ptr_ref_type auto& instance) noexcept {
         return static_cast<Il2CppObject*>(static_cast<void*>(instance));
     }
-    constexpr Il2CppObject* dynamic(i2c::type_check::wrapper_ref_type auto& instance) {
+    constexpr Il2CppObject* dynamic(i2c::type_check::wrapper_ref_type auto& instance) noexcept {
         return static_cast<Il2CppObject*>(instance.convert());
     }
 

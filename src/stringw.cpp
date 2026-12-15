@@ -56,14 +56,14 @@ i2c::result<std::size_t> i2c::strs::convstr(char16_t const* inp, char* outp, int
     return convert_checked(convert, inp, inp + n, outp, osz, n * max_utf8_per_utf16, "bytes");
 }
 
-Il2CppString* i2c::strs::alloc_str(std::string_view str) {
+Il2CppString* i2c::strs::alloc_str(std::string_view str) noexcept {
     functions::initialize();
     if (str.data() == nullptr) {
         return functions::string_new_len("", 0);
     }
     return functions::string_new_len(str.data(), str.size());
 }
-Il2CppString* i2c::strs::alloc_str(std::u16string_view str) {
+Il2CppString* i2c::strs::alloc_str(std::u16string_view str) noexcept {
     functions::initialize();
     if (str.data() == nullptr) {
         return functions::string_new_len("", 0);
@@ -77,83 +77,98 @@ Il2CppString* i2c::strs::alloc_str(std::u16string_view str) {
 ///   1. build_string gets a temporary, uninitialized UTF-16 buffer with room for `max_units` code units (on the stack
 ///      when short, otherwise on the heap; see detail::with_u16_buffer).
 ///   2. It calls `fill(buf)`. The builder writes the string's contents to the start of `buf`, never more than
-///      `max_units` units, and returns how many units it actually wrote. That can be fewer than `max_units`: a UTF-8
-///      operand is sized by its byte count but usually converts to fewer UTF-16 units.
+///      `max_units` units, and returns how many units it actually wrote, or an error if it could not write them (only
+///      malformed UTF-8 can). That count can be fewer than `max_units`: a UTF-8 operand is sized by its byte count but
+///      usually converts to fewer UTF-16 units.
 ///   3. build_string copies exactly those units into a new il2cpp string with one string_new_utf16 call. The buffer
 ///      is then freed, so the builder must not keep `buf`.
-/// If the builder throws (e.g. on malformed UTF-8), no string is created and the exception propagates.
+/// A failed builder means no string is created; the error is returned, never thrown, so this stays usable from the
+/// `noexcept` functions libbeatsaber-hook.so exports.
 ///
 /// Building in a temporary buffer costs one extra memcpy, but is much cheaper than allocating the il2cpp string up
 /// front through String.CreateString via runtime_invoke (method lookup, boxed arguments).
 template <typename F>
-static Il2CppString* build_string(std::size_t const max_units, F&& fill) {
-    auto make_string = [&](char16_t* buf) {
+static i2c::result<Il2CppString*> build_string(std::size_t const max_units, F&& fill) noexcept {
+    auto make_string = [&](char16_t* buf) -> i2c::result<Il2CppString*> {
         auto const len = fill(buf);  // the builder writes into buf and reports how much it wrote
+        if (!len) {
+            return std::unexpected(std::move(len).error());
+        }
         i2c::functions::initialize();
-        return i2c::functions::string_new_utf16(buf, static_cast<int32_t>(len));
+        return i2c::functions::string_new_utf16(buf, static_cast<int32_t>(*len));
     };
     // The builder is called with a temporary buffer of max_units code units. The buffer is only valid during the call.
     return i2c::strs::detail::with_u16_buffer(max_units, make_string);
 }
 
-/// Converts UTF-8 `str` into `out` (which must have room for `str.size()` units) and returns the end of the output.
-/// @throws i2c::trace_exception If `str` is not valid UTF-8.
-static char16_t* convert_to(std::string_view const str, char16_t* out) {
+/// Converts UTF-8 `str` into `out` (which must have room for `str.size()` units) and returns the end of the output,
+/// or the conversion error if `str` is not valid UTF-8.
+static i2c::result<char16_t*> convert_to(std::string_view const str, char16_t* out) noexcept {
     auto const len = i2c::strs::convstr(str.data(), out, static_cast<int>(str.size()));
     if (!len) {
-        throw i2c::trace_exception(len.error());
+        return std::unexpected(std::move(len).error());
     }
     return out + *len;
 }
 
 /// Core of the strappend overloads. A view with null data() is a null string: null + null is null, and null + string
-/// is a copy of the string.
-static Il2CppString* append_views(std::u16string_view const lhs, std::u16string_view const rhs) noexcept {
+/// is a copy of the string. Copying two UTF-16 ranges cannot fail, so the error of the returned result is unreachable
+/// here; the UTF-8 overloads propagate a real one.
+static i2c::result<Il2CppString*> append_views(std::u16string_view const lhs, std::u16string_view const rhs) noexcept {
     if (!lhs.data() && !rhs.data()) {
         return nullptr;
     }
     // Builder: copy lhs to the start of buf, then rhs right after it. Each std::ranges::copy returns (in .out) the end
     // of what it wrote, so the second copy starts where the first ended, and `end - buf` is the total length.
-    auto builder = [&](char16_t* buf) {
+    auto builder = [&](char16_t* buf) -> i2c::result<std::ptrdiff_t> {
         return std::ranges::copy(rhs, std::ranges::copy(lhs, buf).out).out - buf;
     };
     return build_string(lhs.size() + rhs.size(), builder);
 }
 
 // The UTF-8 overloads convert straight into the joined buffer. They convert even when the other side is null (it then
-// contributes nothing), so malformed UTF-8 throws regardless of the other operand. A null UTF-8 view is a null string.
-Il2CppString* i2c::strs::strappend(std::string_view const lhs, Il2CppString const* rhs) {
+// contributes nothing), so malformed UTF-8 is reported regardless of the other operand. A null UTF-8 view is a null
+// string.
+i2c::result<Il2CppString*> i2c::strs::try_strappend(std::string_view const lhs, Il2CppString const* rhs) noexcept {
     auto const rhs16 = to_u16string_view(rhs);
     if (!lhs.data()) {
         return append_views({}, rhs16);
     }
     // Builder: convert lhs (UTF-8) to the start of buf, then copy rhs16 right after the converted text. lhs needs at most
     // lhs.size() units, so lhs.size() + rhs16.size() always fits; convert_to returns where the conversion ended.
-    auto builder = [&](char16_t* buf) {
-        return std::ranges::copy(rhs16, convert_to(lhs, buf)).out - buf;
+    auto builder = [&](char16_t* buf) -> i2c::result<std::ptrdiff_t> {
+        auto const end = convert_to(lhs, buf);
+        if (!end) {
+            return std::unexpected(std::move(end).error());
+        }
+        return std::ranges::copy(rhs16, *end).out - buf;
     };
     return build_string(lhs.size() + rhs16.size(), builder);
 }
 Il2CppString* i2c::strs::strappend(std::u16string_view const lhs, Il2CppString const* rhs) noexcept {
-    return append_views(lhs, to_u16string_view(rhs));
+    return append_views(lhs, to_u16string_view(rhs)).value_or(nullptr);
 }
-Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, std::string_view const rhs) {
+i2c::result<Il2CppString*> i2c::strs::try_strappend(Il2CppString const* lhs, std::string_view const rhs) noexcept {
     auto const lhs16 = to_u16string_view(lhs);
     if (!rhs.data()) {
         return append_views(lhs16, {});
     }
     // Builder: copy lhs16 to the start of buf, then convert rhs (UTF-8) right after it. rhs needs at most rhs.size()
     // units, so lhs16.size() + rhs.size() always fits; convert_to returns where the conversion ended.
-    auto builder = [&](char16_t* buf) {
-        return convert_to(rhs, std::ranges::copy(lhs16, buf).out) - buf;
+    auto builder = [&](char16_t* buf) -> i2c::result<std::ptrdiff_t> {
+        auto const end = convert_to(rhs, std::ranges::copy(lhs16, buf).out);
+        if (!end) {
+            return std::unexpected(std::move(end).error());
+        }
+        return *end - buf;
     };
     return build_string(lhs16.size() + rhs.size(), builder);
 }
 Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept {
-    return append_views(to_u16string_view(lhs), rhs);
+    return append_views(to_u16string_view(lhs), rhs).value_or(nullptr);
 }
 Il2CppString* i2c::strs::strappend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept {
-    return append_views(to_u16string_view(lhs), to_u16string_view(rhs));
+    return append_views(to_u16string_view(lhs), to_u16string_view(rhs)).value_or(nullptr);
 }
 
 // The comparisons below work per element, so a std::string_view operand is compared byte by byte against UTF-16 code

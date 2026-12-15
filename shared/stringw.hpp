@@ -99,30 +99,42 @@ namespace i2c::strs {
         }
         return {str->chars, str->chars + str->length};
     }
-    inline std::u16string_view to_u16string_view(Il2CppString* inst) {
+    inline std::u16string_view to_u16string_view(Il2CppString* inst) noexcept {
         if (!inst) {
             return {};
         }
         return {inst->chars, inst->chars + inst->length};
     }
-    inline std::u16string_view to_u16string_view(Il2CppString const* inst) {
+    inline std::u16string_view to_u16string_view(Il2CppString const* inst) noexcept {
         if (!inst) {
             return {};
         }
         return {inst->chars, inst->chars + inst->length};
     }
 
-    BS_HOOKS_EXPORT Il2CppString* alloc_str(std::string_view str);
-    BS_HOOKS_EXPORT Il2CppString* alloc_str(std::u16string_view str);
+    BS_HOOKS_EXPORT Il2CppString* alloc_str(std::string_view str) noexcept;
+    BS_HOOKS_EXPORT Il2CppString* alloc_str(std::u16string_view str) noexcept;
+
+    /// @brief Non-throwing form of the UTF-8 `strappend` overloads: allocates a new il2cpp string holding `lhs`
+    /// followed by `rhs`, reporting malformed UTF-8 as an error instead of throwing.
+    /// @return The new string, or `convstr`'s error message if the UTF-8 operand is not valid UTF-8.
+    BS_HOOKS_EXPORT i2c::result<Il2CppString*> try_strappend(std::string_view const lhs, Il2CppString const* rhs) noexcept;
+    /// @copydoc try_strappend(std::string_view const, Il2CppString const*)
+    BS_HOOKS_EXPORT i2c::result<Il2CppString*> try_strappend(Il2CppString const* lhs, std::string_view const rhs) noexcept;
 
     /// @brief Allocates a new il2cpp string holding `lhs` followed by `rhs`.
     /// The UTF-8 overloads convert with `convstr` and throw `i2c::trace_exception` if the input is not valid UTF-8
-    /// (even when the other operand is null); the UTF-16 and il2cpp string overloads cannot fail.
+    /// (even when the other operand is null); use `try_strappend` to receive the error as an `i2c::result` instead.
+    /// The UTF-16 and il2cpp string overloads cannot fail.
     /// A string_view / u16string_view whose `data()` is null counts as a null string, like a null `Il2CppString*`.
     /// If one side is null, returns a copy of the other; if both are null, returns null.
-    BS_HOOKS_EXPORT Il2CppString* strappend(std::string_view const lhs, Il2CppString const* rhs);
+    inline Il2CppString* strappend(std::string_view const lhs, Il2CppString const* rhs) {
+        return i2c::value_or_throw(try_strappend(lhs, rhs));
+    }
     BS_HOOKS_EXPORT Il2CppString* strappend(std::u16string_view const lhs, Il2CppString const* rhs) noexcept;
-    BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, std::string_view const rhs);
+    inline Il2CppString* strappend(Il2CppString const* lhs, std::string_view const rhs) {
+        return i2c::value_or_throw(try_strappend(lhs, rhs));
+    }
     BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
@@ -241,14 +253,14 @@ struct ConstString {
 
     void init() noexcept { klass = i2c::functions::defaults->string_class; }
 
-    constexpr operator ptr() {
+    constexpr operator ptr() noexcept {
         if (!klass) {
             klass = i2c::functions::defaults->string_class;
         }
         return unsafe_cast();
     }
 
-    constexpr operator const_ptr() const {
+    constexpr operator const_ptr() const noexcept {
         if (!klass) {
             const_cast<ConstString<sz>*>(this)->klass = i2c::functions::defaults->string_class;
         }

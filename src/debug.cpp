@@ -208,7 +208,7 @@ void i2c::log_class(Paper::LoggerContext const& logger, Il2CppClass* klass, bool
     indent--;
 }
 
-std::unordered_multimap<Il2CppClass*, Il2CppGenericClass*> i2c::detail::build_generics_map(std::span<Il2CppGenericClass* const> generics) {
+std::unordered_multimap<Il2CppClass*, Il2CppGenericClass*> i2c::detail::build_generics_map(std::span<Il2CppGenericClass* const> generics) noexcept {
     std::unordered_multimap<Il2CppClass*, Il2CppGenericClass*> class_to_generic;
     int uncached_class_count = 0;
     for (auto* gen_class : generics) {
@@ -359,7 +359,7 @@ void i2c::log_classes(Paper::LoggerContext const& logger, ::std::string_view pre
     logger.debug("max_indent: {}", max_indent);
 }
 
-void i2c::log_method(Paper::LoggerContext const& logger, MethodInfo const* method) {
+void i2c::log_method(Paper::LoggerContext const& logger, MethodInfo const* method) noexcept {
     functions::initialize();
     RET_V_UNLESS(logger, method);
 
@@ -412,7 +412,7 @@ void i2c::log_method(Paper::LoggerContext const& logger, MethodInfo const* metho
     logger.debug("{}{} {}{}({});", flagStream.str(), retTypeStr, methodName, genericsStream.str(), paramStream.str());
 }
 
-void i2c::log_methods(Paper::LoggerContext const& logger, Il2CppClass const* klass, bool parents) {
+void i2c::log_methods(Paper::LoggerContext const& logger, Il2CppClass const* klass, bool parents) noexcept {
     RET_V_UNLESS(logger, klass);
 
     if (klass->name) {
@@ -442,7 +442,7 @@ void i2c::log_methods(Paper::LoggerContext const& logger, Il2CppClass const* kla
     }
 }
 
-void i2c::log_field(Paper::LoggerContext const& logger, FieldInfo* field) {
+void i2c::log_field(Paper::LoggerContext const& logger, FieldInfo* field) noexcept {
     functions::initialize();
     RET_V_UNLESS(logger, field);
 
@@ -457,7 +457,7 @@ void i2c::log_field(Paper::LoggerContext const& logger, FieldInfo* field) {
     logger.debug("{}{} {}; // 0x{:X}, flags: 0x{:04X}", flagStr, typeStr, name, offset, flags);
 }
 
-void i2c::log_fields(Paper::LoggerContext const& logger, Il2CppClass* klass, bool parents) {
+void i2c::log_fields(Paper::LoggerContext const& logger, Il2CppClass* klass, bool parents) noexcept {
     functions::initialize();
     RET_V_UNLESS(logger, klass);
 
@@ -480,7 +480,7 @@ void i2c::log_fields(Paper::LoggerContext const& logger, Il2CppClass* klass, boo
     }
 }
 
-void i2c::log_property(Paper::LoggerContext const& logger, PropertyInfo const* prop) {
+void i2c::log_property(Paper::LoggerContext const& logger, PropertyInfo const* prop) noexcept {
     functions::initialize();
     RET_V_UNLESS(logger, prop);
 
@@ -503,7 +503,7 @@ void i2c::log_property(Paper::LoggerContext const& logger, PropertyInfo const* p
     logger.debug("{}{} {} {{ {}; {}; }}; // flags: 0x{:04x}", flagStr, typeStr, name, getterName, setterName, flags);
 }
 
-void i2c::log_properties(Paper::LoggerContext const& logger, Il2CppClass* klass, bool parents) {
+void i2c::log_properties(Paper::LoggerContext const& logger, Il2CppClass* klass, bool parents) noexcept {
     functions::initialize();
     RET_V_UNLESS(logger, klass);
 

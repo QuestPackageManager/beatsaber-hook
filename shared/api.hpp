@@ -372,39 +372,39 @@ namespace i2c::functions {
     extern BS_HOOKS_EXPORT bool has_gc_funcs;
 
     // You must i2c::functions::free the char* when you are done with it
-    extern BS_HOOKS_EXPORT char* Type_GetName(Il2CppType const* type, Il2CppTypeNameFormat format);
+    extern BS_HOOKS_EXPORT char* Type_GetName(Il2CppType const* type, Il2CppTypeNameFormat format) noexcept;
     extern BS_HOOKS_EXPORT void const* s_GlobalMetadata;
     extern BS_HOOKS_EXPORT Il2CppGlobalMetadataHeader const* s_GlobalMetadataHeader;
     extern BS_HOOKS_EXPORT Il2CppMetadataRegistration const* s_Il2CppMetadataRegistration;
 
     extern BS_HOOKS_EXPORT Il2CppDefaults const* defaults;
-    extern BS_HOOKS_EXPORT void find_il2cpp_defaults(Paper::LoggerContext const& logger);
+    extern BS_HOOKS_EXPORT void find_il2cpp_defaults(Paper::LoggerContext const& logger) noexcept;
 
 #if !defined(UNITY_2019) && !defined(UNITY_2021)
     extern BS_HOOKS_EXPORT Il2CppAssemblyVector* s_Assemblies;
-    extern BS_HOOKS_EXPORT void find_s_Assemblies(Paper::LoggerContext const& logger);
+    extern BS_HOOKS_EXPORT void find_s_Assemblies(Paper::LoggerContext const& logger) noexcept;
 #endif
 
     // must be done on-demand because the pointers aren't necessarily correct at the time of il2cpp_functions::Init
-    BS_HOOKS_EXPORT void CheckS_GlobalMetadata();
+    BS_HOOKS_EXPORT void CheckS_GlobalMetadata() noexcept;
 
     // COPIES OF FREQUENTLY INLINED NON-API LIBIL2CPP FUNCTIONS:
-    BS_HOOKS_EXPORT char const* MetadataCache_GetStringFromIndex(StringIndex index);
-    BS_HOOKS_EXPORT Il2CppTypeDefinition const* MetadataCache_GetTypeDefinitionFromIndex(TypeDefinitionIndex index);
+    BS_HOOKS_EXPORT char const* MetadataCache_GetStringFromIndex(StringIndex index) noexcept;
+    BS_HOOKS_EXPORT Il2CppTypeDefinition const* MetadataCache_GetTypeDefinitionFromIndex(TypeDefinitionIndex index) noexcept;
     // Unity's handle for a type definition; MetadataCache_GetTypeDefinitionFromIndex returns a decoded copy instead
-    BS_HOOKS_EXPORT Il2CppMetadataTypeHandle MetadataCache_GetTypeHandleFromIndex(TypeDefinitionIndex index);
-    BS_HOOKS_EXPORT TypeDefinitionIndex MetadataCache_GetExportedTypeFromIndex(TypeDefinitionIndex index);
-    BS_HOOKS_EXPORT Il2CppGenericContainer const* MetadataCache_GetGenericContainerFromIndex(GenericContainerIndex index);
-    BS_HOOKS_EXPORT Il2CppGenericParameter const* MetadataCache_GetGenericParameterFromIndex(GenericParameterIndex index);
-    BS_HOOKS_EXPORT Il2CppClass* MetadataCache_GetNestedTypeFromIndex(NestedTypeIndex index);
-    BS_HOOKS_EXPORT TypeDefinitionIndex MetadataCache_GetIndexForTypeDefinition(Il2CppClass const* typeDefinition);
-    BS_HOOKS_EXPORT TypeDefinitionIndex MetadataCache_GetIndexForTypeDefinition(Il2CppTypeDefinition const* typeDefinition);
-    BS_HOOKS_EXPORT GenericParameterIndex MetadataCache_GetGenericParameterIndexFromParameter(Il2CppMetadataGenericParameterHandle handle);
-    BS_HOOKS_EXPORT Il2CppTypeDefinition const* MetadataCache_GetTypeDefinition(Il2CppClass* klass);
-    BS_HOOKS_EXPORT GenericParameterIndex MetadataCache_GetGenericContainerIndex(Il2CppClass* klass);
+    BS_HOOKS_EXPORT Il2CppMetadataTypeHandle MetadataCache_GetTypeHandleFromIndex(TypeDefinitionIndex index) noexcept;
+    BS_HOOKS_EXPORT TypeDefinitionIndex MetadataCache_GetExportedTypeFromIndex(TypeDefinitionIndex index) noexcept;
+    BS_HOOKS_EXPORT Il2CppGenericContainer const* MetadataCache_GetGenericContainerFromIndex(GenericContainerIndex index) noexcept;
+    BS_HOOKS_EXPORT Il2CppGenericParameter const* MetadataCache_GetGenericParameterFromIndex(GenericParameterIndex index) noexcept;
+    BS_HOOKS_EXPORT Il2CppClass* MetadataCache_GetNestedTypeFromIndex(NestedTypeIndex index) noexcept;
+    BS_HOOKS_EXPORT TypeDefinitionIndex MetadataCache_GetIndexForTypeDefinition(Il2CppClass const* typeDefinition) noexcept;
+    BS_HOOKS_EXPORT TypeDefinitionIndex MetadataCache_GetIndexForTypeDefinition(Il2CppTypeDefinition const* typeDefinition) noexcept;
+    BS_HOOKS_EXPORT GenericParameterIndex MetadataCache_GetGenericParameterIndexFromParameter(Il2CppMetadataGenericParameterHandle handle) noexcept;
+    BS_HOOKS_EXPORT Il2CppTypeDefinition const* MetadataCache_GetTypeDefinition(Il2CppClass* klass) noexcept;
+    BS_HOOKS_EXPORT GenericParameterIndex MetadataCache_GetGenericContainerIndex(Il2CppClass* klass) noexcept;
 
 #if !defined(UNITY_2019) && !defined(UNITY_2021)
-    BS_HOOKS_EXPORT Il2CppAssemblyVector* Assembly_GetAllAssemblies();
+    BS_HOOKS_EXPORT Il2CppAssemblyVector* Assembly_GetAllAssemblies() noexcept;
 #endif
 
     // Whether all of the il2cpp functions have been initialized or not

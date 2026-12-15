@@ -3,16 +3,17 @@
 #include "config.hpp"
 #include "utils.hpp"
 
+#include <charconv>
 #include <dlfcn.h>
 #include <link.h>
 #include <sys/stat.h>
 
-uintptr_t i2c::binary::get_base(void* pc) {
+uintptr_t i2c::binary::get_base(void* pc) noexcept {
     Dl_info info;
     RET_DEF_UNLESS(logger, dladdr(pc, &info));
     return (uintptr_t) info.dli_fbase;
 }
-ptrdiff_t i2c::binary::as_offset(void* pc) {
+ptrdiff_t i2c::binary::as_offset(void* pc) noexcept {
     auto base = get_base(pc);
     return (ptrdiff_t) (((uintptr_t) pc) - base);
 }
@@ -70,7 +71,7 @@ static void internal_analyze_bytes(std::stringstream& ss, void const* ptr, int i
     }
 }
 
-void i2c::binary::analyze_bytes(void const* ptr) {
+void i2c::binary::analyze_bytes(void const* ptr) noexcept {
     analyzed.clear();
     std::stringstream ss;
     ss << std::setfill('0');
@@ -79,7 +80,7 @@ void i2c::binary::analyze_bytes(void const* ptr) {
     internal_analyze_bytes(ss, ptr, 0);
 }
 
-void i2c::binary::dump(int before, int after, void* ptr) {
+void i2c::binary::dump(int before, int after, void* ptr) noexcept {
     logger.debug("Dumping immediate pointer: {}: {:08x}", fmt::ptr(ptr), *reinterpret_cast<int*>(ptr));
     auto begin = static_cast<int*>(ptr) - before;
     auto end = static_cast<int*>(ptr) + after;
@@ -90,7 +91,7 @@ void i2c::binary::dump(int before, int after, void* ptr) {
 
 uintptr_t location;  // save libil2cpp.so base address so we do not have to recalculate every time
 
-uintptr_t i2c::binary::get_real_offset(void const* offset) {
+uintptr_t i2c::binary::get_real_offset(void const* offset) noexcept {
     if (location == 0) {
         location = base_addr(modloader_get_libil2cpp_path());
     }
@@ -111,7 +112,7 @@ static int iterate_base_addr(dl_phdr_info* info, size_t, void* data) {
     return 1;
 }
 
-uintptr_t i2c::binary::base_addr(char const* soname) {
+uintptr_t i2c::binary::base_addr(char const* soname) noexcept {
     if (soname == nullptr) {
         return 0;
     }
@@ -129,7 +130,7 @@ uintptr_t i2c::binary::base_addr(char const* soname) {
 #define get_bits(x) (in_range((x & (~0x20)), 'A', 'F') ? ((x & (~0x20)) - 'A' + 0xA) : (in_range(x, '0', '9') ? x - '0' : 0))
 #define get_byte(x) (get_bits(x[0]) << 4 | get_bits(x[1]))
 
-uintptr_t i2c::binary::find_pattern(uintptr_t dw_addr, char const* pattern, uintptr_t dw_search_len) {
+uintptr_t i2c::binary::find_pattern(uintptr_t dw_addr, char const* pattern, uintptr_t dw_search_len) noexcept {
     // To avoid a lot of bad match candidates, pre-process wildcards at the front of the pattern
     uintptr_t skipped_start_bytes = 0;
     while (pattern[0] == '\?') {
@@ -175,7 +176,7 @@ uintptr_t i2c::binary::find_pattern(uintptr_t dw_addr, char const* pattern, uint
     }
     return 0;
 }
-uintptr_t i2c::binary::find_unique_pattern(bool& multiple, uintptr_t dw_addr, char const* pattern, uintptr_t dw_search_len, char const* label) {
+uintptr_t i2c::binary::find_unique_pattern(bool& multiple, uintptr_t dw_addr, char const* pattern, uintptr_t dw_search_len, char const* label) noexcept {
     uintptr_t first_match_addr = 0;
     uintptr_t new_match_addr;
     uintptr_t start = dw_addr;
@@ -201,7 +202,15 @@ uintptr_t i2c::binary::find_unique_pattern(bool& multiple, uintptr_t dw_addr, ch
     return first_match_addr;
 }
 
-uintptr_t i2c::binary::mapped_file_unique_pattern(bool& multiple, char const* pattern, char const* file, char const* label) {
+// Parses a hex address out of a /proc/self/maps field. Unlike std::stoul, std::from_chars reports a malformed field
+// through an error code instead of throwing, which is what a noexcept function has to do.
+static bool parse_hex_addr(std::string_view text, uintptr_t& out) noexcept {
+    auto const* first = text.data();
+    auto const* last = first + text.size();
+    return std::from_chars(first, last, out, 16) == std::from_chars_result{last, std::errc{}};
+}
+
+uintptr_t i2c::binary::mapped_file_unique_pattern(bool& multiple, char const* pattern, char const* file, char const* label) noexcept {
     // Essentially call find_unique_pattern for each segment listed in /proc/self/maps
     std::ifstream proc_map("/proc/self/maps");
     std::string line;
@@ -212,10 +221,16 @@ uintptr_t i2c::binary::mapped_file_unique_pattern(bool& multiple, char const* pa
         }
         auto idx = line.find_first_of('-');
         CRASH_UNLESS(idx != std::string::npos);
-        auto start_addr = std::stoul(line.substr(0, idx), nullptr, 16);
+        uintptr_t start_addr = 0;
+        if (!parse_hex_addr({line.data(), idx}, start_addr)) {
+            continue;
+        }
         auto space_idx = line.find_first_of(' ');
         CRASH_UNLESS(space_idx != std::string::npos);
-        auto end_addr = std::stoul(line.substr(idx + 1, space_idx - idx - 1), nullptr, 16);
+        uintptr_t end_addr = 0;
+        if (!parse_hex_addr({line.data() + idx + 1, space_idx - idx - 1}, end_addr)) {
+            continue;
+        }
         // Permissions are 4 characters
         auto perms = line.substr(space_idx + 1, 4);
         if (perms.find('r') != std::string::npos) {
@@ -230,17 +245,17 @@ uintptr_t i2c::binary::mapped_file_unique_pattern(bool& multiple, char const* pa
     return first_match_addr;
 }
 
-uintptr_t i2c::binary::libil2cpp_unique_pattern(bool& multiple, char const* pattern, char const* label) {
+uintptr_t i2c::binary::libil2cpp_unique_pattern(bool& multiple, char const* pattern, char const* label) noexcept {
     return mapped_file_unique_pattern(multiple, pattern, "libil2cpp.so", label);
 }
 
-uintptr_t i2c::binary::libunity_unique_pattern(bool& multiple, char const* pattern, char const* label) {
+uintptr_t i2c::binary::libunity_unique_pattern(bool& multiple, char const* pattern, char const* label) noexcept {
     return mapped_file_unique_pattern(multiple, pattern, "libunity.so", label);
 }
 
 static uintptr_t cached_libil2cpp_size = 0;
 
-uintptr_t i2c::binary::get_libil2cpp_size() {
+uintptr_t i2c::binary::get_libil2cpp_size() noexcept {
     if (cached_libil2cpp_size == 0) {
         struct stat st;
         if (!stat(modloader_get_libil2cpp_path(), &st)) {
@@ -251,7 +266,7 @@ uintptr_t i2c::binary::get_libil2cpp_size() {
     return cached_libil2cpp_size;
 }
 
-std::optional<std::string> i2c::binary::get_build_id(std::string_view filename) {
+std::optional<std::string> i2c::binary::get_build_id(std::string_view filename) noexcept {
     std::ifstream infile(filename.data(), std::ios_base::binary);
     if (!infile.is_open()) {
         return std::nullopt;

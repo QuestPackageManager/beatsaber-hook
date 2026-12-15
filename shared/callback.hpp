@@ -98,14 +98,14 @@ namespace detail {
     };
 
     template <typename R, typename... TArgs>
-    bool operator==(abstract_func<R(TArgs...)> const& a, abstract_func<R(TArgs...)> const& b) {
+    bool operator==(abstract_func<R(TArgs...)> const& a, abstract_func<R(TArgs...)> const& b) noexcept {
         return a.instance() == b.instance() && a.ptr() == b.ptr();
     }
 
     // Must order by everything operator== compares, so std::set keeps one member
     // function subscribed on several instances.
     template <typename R, typename... TArgs>
-    bool operator<(abstract_func<R(TArgs...)> const& a, abstract_func<R(TArgs...)> const& b) {
+    bool operator<(abstract_func<R(TArgs...)> const& a, abstract_func<R(TArgs...)> const& b) noexcept {
         std::less<void*> less;
         if (a.ptr() != b.ptr()) {
             return less(a.ptr(), b.ptr());
@@ -193,7 +193,7 @@ struct basic_event_callback {
     void add(callback_t callback) { callbacks.emplace(std::move(callback)); }
 
     template <typename T>
-    void remove(void (T::*callback)(TArgs...)) {
+    void remove(void (T::*callback)(TArgs...)) noexcept {
         // Removal of member functions is expensive because we need to remove all member functions regardless of instance
         for (auto itr = callbacks.begin(); itr != callbacks.end();) {
             union void_cast {
