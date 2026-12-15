@@ -33,7 +33,6 @@ CMakeCache.txt
 
 *.cmake
 !cmake/qpm-toolchain.cmake
-!cmake/abi-check.cmake
 toolchain.json
 
 compile_commands.json

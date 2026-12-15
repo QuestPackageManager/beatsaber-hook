@@ -91,8 +91,3 @@ Use the qpm scripts (defined in `qpm.json`'s `workspace.scripts`), not raw `cmak
 - `type_check`/`type_markers` concepts (in `types.hpp`) are the vocabulary used across `members.hpp`,
   `byref.hpp`, `valuew.hpp`, etc. to describe "is this a C# reference type / value type / wrapper type";
   reuse them rather than re-deriving similar checks.
-- `libbeatsaber-hook.so` is the modding equivalent of a shared libc++: mods link it before their own
-  statically linked libc++, so their `std::__ndk1::*` references bind to its exports. Those exports are
-  pinned in `cmake/abi-exports.txt` and enforced by `cmake/abi-check.cmake` (a POST_BUILD step of every
-  target); only statically linked archives (capstone) may be hidden from the dynamic symbols, never
-  libc++ — `-Wl,--exclude-libs,ALL` breaks every already-built mod at `dlopen`.

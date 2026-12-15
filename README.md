@@ -72,8 +72,6 @@ In order to build, the recommended way is to use [QPM](https://github.com/QuestP
 
 This library now also statically links against [capstone](https://github.com/aquynh/capstone) in order to perform _better_ instruction parsing. This CAN be removed, but note that many features will be broken or otherwise damaged.
 
-Symbols of statically linked dependencies are kept out of `libbeatsaber-hook.so` (`-Wl,--exclude-libs,<archive>` for every archive `shared_setup` finds), as their unnamespaced C names (`cs_*`, `MCInst_*`, `AArch64_*`, ...) would interpose with the copies other mods link themselves. libc++ is deliberately **not** hidden: mods link `libbeatsaber-hook.so` ahead of their own statically linked libc++ and so bind their `std::__ndk1::*` references to these exports, meaning that hiding them makes every already-built mod fail to load with e.g. `dlopen failed: cannot locate symbol "_ZNSt6__ndk15mutexD1Ev"`. [cmake/abi-exports.txt](./cmake/abi-exports.txt) pins the symbols mods bind to, and [cmake/abi-check.cmake](./cmake/abi-check.cmake) runs after every build and fails it if one goes missing or if a statically linked library starts leaking again.
-
 It also includes [rapidjson](https://github.com/Tencent/rapidjson).
 
 There are a few defines that can control the built code:

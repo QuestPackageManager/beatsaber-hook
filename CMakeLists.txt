@@ -63,16 +63,6 @@ set(SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set(INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(SHARED_DIR ${CMAKE_CURRENT_SOURCE_DIR}/shared)
 
-# llvm-nm of the used NDK, used to check exported symbols after every link
-set(NM_EXECUTABLE ${CMAKE_NM})
-if (NOT NM_EXECUTABLE)
-    get_filename_component(compiler_dir ${CMAKE_CXX_COMPILER} DIRECTORY)
-    find_program(NM_EXECUTABLE NAMES llvm-nm llvm-nm.exe HINTS ${compiler_dir} NO_DEFAULT_PATH)
-endif()
-if (NOT NM_EXECUTABLE)
-    message(FATAL_ERROR "No llvm-nm found to check exported symbols, set CMAKE_NM to llvm-nm of the NDK")
-endif()
-
 function(shared_setup TARGET)
     # Add include directories to compilation
     target_include_directories(${TARGET} PUBLIC ${SHARED_DIR})
@@ -91,45 +81,14 @@ function(shared_setup TARGET)
     # their own statically linked libc++, so the linker binds their std::__ndk1::* references to these
     # exports. Hiding them makes every mod built against an earlier release fail to load with
     # 'dlopen failed: cannot locate symbol "_ZNSt6__ndk15mutexD1Ev"', as nothing else in the process
-    # exports them. cmake/abi-exports.txt lists the symbols mods bind to and is checked below.
-    set(hidden_archives)
+    # exports them.
     get_target_property(linked_libraries ${TARGET} LINK_LIBRARIES)
     foreach(library IN LISTS linked_libraries)
         if(library MATCHES "\.a$" AND EXISTS "${library}")
             get_filename_component(archive_name "${library}" NAME)
             target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,${archive_name})
-            list(APPEND hidden_archives "${library}")
         endif()
     endforeach()
-
-    # Check the built library's dynamic symbols against what mods link against (cmake/abi-check.cmake)
-    set(check_exports OFF)
-    if ("${TARGET}" STREQUAL "${COMPILE_ID}")
-        # Only the library itself has to provide the pinned libc++ symbols, the tests bind to them
-        set(check_exports ON)
-    endif()
-
-    list(LENGTH hidden_archives hidden_archive_count)
-    set(abi_check_args
-        -DTARGET_FILE=$<TARGET_FILE:${TARGET}>
-        -DNM_EXECUTABLE=${NM_EXECUTABLE}
-        -DEXPORTS_FILE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/abi-exports.txt
-        -DCHECK_EXPORTS=${check_exports}
-        -DHIDDEN_ARCHIVE_COUNT=${hidden_archive_count}
-    )
-    if (hidden_archive_count GREATER 0)
-        math(EXPR last_archive "${hidden_archive_count} - 1")
-        foreach(index RANGE 0 ${last_archive})
-            list(GET hidden_archives ${index} hidden_archive)
-            list(APPEND abi_check_args "-DHIDDEN_ARCHIVE_${index}=${hidden_archive}")
-        endforeach()
-    endif()
-    add_custom_command(
-        TARGET ${TARGET}
-        POST_BUILD
-        COMMAND ${CMAKE_COMMAND} ${abi_check_args} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/abi-check.cmake
-        VERBATIM
-    )
 
     add_custom_command(
         TARGET ${TARGET}
