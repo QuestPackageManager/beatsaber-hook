@@ -30,6 +30,13 @@ struct Il2CppException;
 // vendored type the only kind of exception a mod can catch by type across a boundary; its std:: base classes
 // have per-DSO typeinfo, so the catch must name `i2c::trace_exception&`, not `std::exception&`.
 //
+// The key function and the export are what make that single definition, so removing either silently takes
+// `i2c::trace_exception&` off the table as a cross-DSO catch. Dropping both instead (plain type, weak typeinfo
+// in every DSO) would restore `catch (std::exception&)` for a mod's own throws - measured, it is the only
+// variant in which a std:: base catch matches - at the price of an RTTI copy per mod and no cross-DSO catch at
+// all. Single definition is the chosen shape; `noexcept` on every export is what keeps the difference
+// unreachable.
+//
 // One std type is still thrown on purpose: i2c::gc_allocator<T>::allocate throws std::bad_alloc and
 // std::bad_array_new_length, because the named requirements for an allocator say it must, and the throw and
 // the catch are both inside the std container that called it.
