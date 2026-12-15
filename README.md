@@ -64,29 +64,6 @@ if (!result.has_value()) {
 
 Note that `std::optional<T>` is **not** interchangeable with `i2c::result<T>` here — this family only recognizes plain-`T` (throwing) or `i2c::result<T>` (expected) as the template argument.
 
-## ABI and symbol visibility
-
-beatsaber-hook hides symbols from its statically linked libc++, libc++abi, `libunwind.a` and compiler runtime archives (`-Wl,--exclude-libs`), so `libbeatsaber-hook.so` provides no C++ runtime symbols at all. Mods are expected to use and localize their own libc++ the same way.
-
-The library is built with hidden visibility. Every out-of-line declaration in `shared/` (functions, function-pointer tables, and globals) is annotated with `BS_HOOKS_EXPORT` so it remains exported; header-only templates and inline helpers are instantiated by each mod, so they do not need an out-of-line export annotation. Internal-only headers live in `src/`.
-
-Capstone symbols are intentionally exported: the public `capstone.hpp` exposes Capstone types and inline helpers that call `cs_malloc`/`cs_disasm_iter`/`cs_free`, so `libbeatsaber-hook.so` acts as the shared Capstone provider and mods must use matching Capstone headers/ABI.
-
-C++ exceptions stay inside the DSO that threw them. `libbeatsaber-hook.so` exports no libc++abi (`__cxa_*`, `__gxx_personality_v0`) and no `std::` exception typeinfo, so beatsaber-hook and every mod each run a private libc++abi copy. Sharing one runtime would make an exception catchable across a boundary — a `catch` matches on `typeinfo` object identity, and libc++abi keeps the in-flight exception and the handler chain in its own globals — but the library does not take that role. Instead:
-
-- failure that a caller must see comes back as an `i2c::result<T>` or a logged sentinel value, not as an exception,
-- the APIs that do throw are header-only, so their `throw` and their `catch` are compiled into the same mod, and
-- the types beatsaber-hook throws are its own: declared in `shared/` with an out-of-line key function, so the typeinfo and vtable are emitted once, by `libbeatsaber-hook.so`. `i2c::trace_exception` is one. A type vendored like this is catchable by its own type from any DSO, while its `std::` base classes are not — `catch (std::exception&)` around another DSO's throw does not match — so catch vendored exceptions by their own type.
-
-A std exception that a mod's own code can produce (a container's `std::bad_alloc`, a `std::system_error` from `std::thread`) stays between that mod and the STL. What beatsaber-hook never does is pass one across the library boundary: code that can hit one returns an `i2c::result` error or wraps it in a vendored type.
-
-Mods should hide their own statically linked C++ archives the same way, so nothing binds to another DSO's copy:
-
-```
--Wl,--exclude-libs,libc++_static.a -Wl,--exclude-libs,libc++abi.a \
--Wl,--exclude-libs,libunwind.a -Wl,--exclude-libs,libclang_rt.builtins-aarch64-android.a
-```
-
 ## Building + Contributing
 
 All contributions are welcome, [license available here](./LICENSE).
