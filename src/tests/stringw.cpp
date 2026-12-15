@@ -280,14 +280,6 @@ TEST(stringw_comparisons) {
     for (int i = 0; i < 300; i++) long_utf8 += "\xC3\xA9";
     check(StringW(long_utf8) == long_utf8, "StringW == long non-ASCII UTF-8");
 
-    // The deprecated std::string_view overloads still work for ASCII while they exist.
-    // TODO: Delete this block together with the deprecated overloads (next major version, 10.0.0).
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    check(strcomp(abc, std::string_view("abc")) && strless(abc, std::string_view("abd")), "deprecated strcomp / strless (ASCII)");
-    check(strstart(abc, std::string_view("ab")) && strend(abc, std::string_view("bc")), "deprecated strstart / strend (ASCII)");
-#pragma clang diagnostic pop
-
     if (ok) {
         LOG_OK("stringw_comparisons passed");
     }

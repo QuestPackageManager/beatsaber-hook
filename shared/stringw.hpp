@@ -126,27 +126,17 @@ namespace i2c::strs {
     BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT Il2CppString* strappend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
-    // The std::string_view comparison overloads below compare element by element, i.e. UTF-8 bytes against UTF-16 code
-    // units, so they only match for ASCII. They are deprecated: convert to UTF-16 first (e.g. with convstr), or compare
-    // through StringW, which does.
-    // TODO: Remove the deprecated std::string_view overloads of strcomp/strless/strstart/strend in the next major version (10.0.0).
-    [[deprecated("Compares UTF-8 bytes against UTF-16 code units, so only ASCII matches. Convert rhs to UTF-16 first (StringW's comparison operators do this).")]]
-    BS_HOOKS_EXPORT bool strcomp(Il2CppString const* lhs, std::string_view const rhs) noexcept;
+    // The comparisons below work per UTF-16 code unit, so there is no std::string_view overload: convert UTF-8 to
+    // UTF-16 first (e.g. with convstr), or compare through StringW, which does.
     BS_HOOKS_EXPORT bool strcomp(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT bool strcomp(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
-    [[deprecated("Compares UTF-8 bytes against UTF-16 code units, so only ASCII matches. Convert rhs to UTF-16 first (StringW's comparison operators do this).")]]
-    BS_HOOKS_EXPORT bool strless(Il2CppString const* lhs, std::string_view const rhs) noexcept;
     BS_HOOKS_EXPORT bool strless(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT bool strless(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
-    [[deprecated("Compares UTF-8 bytes against UTF-16 code units, so only ASCII matches. Convert rhs to UTF-16 first (StringW's comparison operators do this).")]]
-    BS_HOOKS_EXPORT bool strstart(Il2CppString const* lhs, std::string_view const rhs) noexcept;
     BS_HOOKS_EXPORT bool strstart(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT bool strstart(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
-    [[deprecated("Compares UTF-8 bytes against UTF-16 code units, so only ASCII matches. Convert rhs to UTF-16 first (StringW's comparison operators do this).")]]
-    BS_HOOKS_EXPORT bool strend(Il2CppString const* lhs, std::string_view const rhs) noexcept;
     BS_HOOKS_EXPORT bool strend(Il2CppString const* lhs, std::u16string_view const rhs) noexcept;
     BS_HOOKS_EXPORT bool strend(Il2CppString const* lhs, Il2CppString const* rhs) noexcept;
 
@@ -388,7 +378,6 @@ struct StringW {
 
     template <typename T, typename F>
     static bool compare_as_utf16(T const& rhs, F&& f) noexcept {
-        // TODO: Remove the deprecated std::string_view overloads of strcomp/strless/strstart/strend . Then this can be removed
         if constexpr (is_utf8<T>) {
             auto compare_converted = [&](i2c::result<std::u16string_view> const& rhs16) { return rhs16 && f(*rhs16); };
             return i2c::strs::detail::with_utf16(std::string_view(rhs), compare_converted);
