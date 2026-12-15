@@ -73,10 +73,15 @@ function(shared_setup TARGET)
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
 
-    # libc++/libc++abi and the compiler runtime archives are owned per-DSO: hide their symbols so
-    # mods use their own libc++, while the shared exception runtime (libc++abi's __cxa_* /
+    # libc++ and the compiler runtime archives are owned per-DSO: hide their symbols so mods use
+    # their own libc++, while the shared exception runtime (libc++abi's __cxa_* /
     # __gxx_personality_v0 and canonical base exception RTTI) resolves to the process-wide provider
     # already loaded in the process (libsl2.so).
+    #
+    # libc++abi.a is only left unexcluded on the main library so beatsaber-hook can temporarily
+    # provide the libc++abi symbols libsl2.so does not export yet. The forced symbols pull just
+    # those libc++abi object members into libbeatsaber-hook.so and export them for mods. Pending
+    # decision on whether they stay here or move to libsl2: see issue #92.
     #
     # Capstone is deliberately NOT excluded: shared/capstone.hpp exposes Capstone types (cs_insn,
     # csh, arm64_reg) and inline helpers that call cs_malloc/cs_disasm_iter/cs_free, and
@@ -85,10 +90,37 @@ function(shared_setup TARGET)
     # Capstone headers/ABI it was built with.
     target_link_options(${TARGET} PRIVATE
         -Wl,--exclude-libs,libc++_static.a
-        -Wl,--exclude-libs,libc++abi.a
         -Wl,--exclude-libs,libunwind.a
         -Wl,--exclude-libs,libclang_rt.builtins-aarch64-android.a
     )
+
+    if ("${TARGET}" STREQUAL "${COMPILE_ID}")
+        # libsl2.so does not export these yet; keep the object members from libc++abi.a and let the
+        # symbols stay exported until they are provided by the shared exception-runtime provider.
+        set(pending_libcxxabi_symbols
+            __cxa_bad_cast
+            __cxa_bad_typeid
+            __cxa_throw_bad_array_new_length
+            __cxa_thread_atexit
+            __cxa_vec_cctor
+            __cxa_vec_cleanup
+            __cxa_vec_ctor
+            __cxa_vec_delete
+            __cxa_vec_delete2
+            __cxa_vec_delete3
+            __cxa_vec_dtor
+            __cxa_vec_new
+            __cxa_vec_new2
+            __cxa_vec_new3
+        )
+        foreach(symbol IN LISTS pending_libcxxabi_symbols)
+            target_link_options(${TARGET} PRIVATE -Wl,-u,${symbol})
+        endforeach()
+    else()
+        # Test targets behave like mods: import the pending symbols from libbeatsaber-hook, not their
+        # own libc++abi archive.
+        target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,libc++abi.a)
+    endif()
 
     add_custom_command(
         TARGET ${TARGET}
