@@ -68,6 +68,8 @@ Note that `std::optional<T>` is **not** interchangeable with `i2c::result<T>` he
 
 beatsaber-hook hides symbols from its statically linked libc++/libc++abi and compiler runtime archives (`-Wl,--exclude-libs`), so mods are expected to use and localize their own libc++ the same way.
 
+The library's own public out-of-line API (functions, function-pointer tables, and globals) is annotated with `BS_HOOKS_EXPORT` so it remains exported when builds use hidden visibility. Header-only templates and inline helpers are instantiated by each mod, so they do not need an out-of-line export annotation.
+
 Capstone symbols are intentionally exported: the public `capstone.hpp` exposes Capstone types and inline helpers that call `cs_malloc`/`cs_disasm_iter`/`cs_free`, so `libbeatsaber-hook.so` acts as the shared Capstone provider and mods must use matching Capstone headers/ABI.
 
 C++ exceptions remain safe across shared-library boundaries through a single process-wide exception runtime: libc++abi's `__cxa_*`/`__gxx_personality_v0` and the canonical base exception RTTI (`std::exception`, `std::runtime_error`, ...) are provided by the modloader's shared library (`libsl2.so`). Until `libsl2.so` exports them, `libbeatsaber-hook.so` temporarily provides the remaining libc++abi definitions (`__cxa_bad_cast`, `__cxa_bad_typeid`, `__cxa_throw_bad_array_new_length`, `__cxa_thread_atexit`, and the `__cxa_vec_*` family; ownership tracked in #92). `i2c::trace_exception` has an out-of-line key function so its RTTI/vtable is emitted and exported only by libbeatsaber-hook, allowing typed catches from mods. Mods must not resolve exception runtime symbols against their own statically linked `libc++abi.a`; they should come from the shared provider.
