@@ -44,9 +44,6 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
 add_compile_options(-frtti -fexceptions -O3)
 add_compile_options(-Wall -Wextra -Werror -Wno-extra-qualification -Wno-vla-cxx-extension)
 
-# Hide beatsaber-hook's own symbols by default. Only declarations marked with
-# BS_HOOKS_EXPORT (the public API) and third-party symbols we do not exclude
-# (Capstone) remain visible. Mods instantiate header-only templates themselves.
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
@@ -80,14 +77,6 @@ function(shared_setup TARGET)
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
 
-    # Every statically linked C++ archive is hidden, for this library and for targets built the way a mod is:
-    # nobody here provides C++ runtime symbols, so beatsaber-hook and every mod each use a private libc++,
-    # libc++abi and unwinder. Consequently no exception may cross a .so boundary, which is what the API shape
-    # documented in shared/exceptions.hpp guarantees: noexcept exports, header-only throwing APIs.
-    #
-    # Capstone is deliberately NOT excluded: shared/capstone.hpp exposes Capstone types (cs_insn, csh,
-    # arm64_reg) and inline helpers that call cs_malloc/cs_disasm_iter/cs_free, so libbeatsaber-hook.so acts as
-    # the shared Capstone provider and mods must match the Capstone headers/ABI it was built with.
     target_link_options(${TARGET} PRIVATE
         -Wl,--exclude-libs,libc++_static.a
         -Wl,--exclude-libs,libc++abi.a

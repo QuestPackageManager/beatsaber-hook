@@ -48,8 +48,6 @@ namespace i2c {
             // TODO: Eventually skip two frames (assuming no inlined methods) for this constructor and the captured backtrace call.
             stacktrace_size = capture_backtrace(stacktrace_buffer, STACK_TRACE_SIZE, 0);
         }
-        // Out-of-line key function: this is what puts trace_exception's typeinfo and vtable in
-        // libbeatsaber-hook.so alone. See the contract above.
         ~trace_exception() override;
         void log_backtrace() const noexcept;
 
