@@ -73,14 +73,22 @@ function(shared_setup TARGET)
     # Dependency headers, flags and binaries restored by QPM
     qpm_apply_toolchain(${TARGET})
 
-    # Only export beatsaber-hook's own API, never symbols from statically linked archives:
-    # capstone's unnamespaced C symbols (cs_*, MCInst_*, AArch64_*, ...) would interpose with other
-    # mods' copies, and libc++/libc++abi are owned per-mod so each mod localizes its own copy with
-    # the same flag. The one cross-DSO exception contract is the shared C++ exception runtime
-    # (libc++abi's __cxa_* / __gxx_personality_v0) plus canonical boundary exception RTTI; those
-    # resolve to the shared provider already loaded in the process (libsl2.so) and must not be
-    # hidden by the library that provides them.
-    target_link_options(${TARGET} PRIVATE -Wl,--exclude-libs,ALL)
+    # libc++/libc++abi and the compiler runtime archives are owned per-DSO: hide their symbols so
+    # mods use their own libc++, while the shared exception runtime (libc++abi's __cxa_* /
+    # __gxx_personality_v0 and canonical base exception RTTI) resolves to the process-wide provider
+    # already loaded in the process (libsl2.so).
+    #
+    # Capstone is deliberately NOT excluded: shared/capstone.hpp exposes Capstone types (cs_insn,
+    # csh, arm64_reg) and inline helpers that call cs_malloc/cs_disasm_iter/cs_free, and
+    # beatsaber-hook's out-of-line cs::* helpers consume cs_insn*. libbeatsaber-hook.so exports its
+    # Capstone copy so mods using that public API resolve those symbols from it, and must match the
+    # Capstone headers/ABI it was built with.
+    target_link_options(${TARGET} PRIVATE
+        -Wl,--exclude-libs,libc++_static.a
+        -Wl,--exclude-libs,libc++abi.a
+        -Wl,--exclude-libs,libunwind.a
+        -Wl,--exclude-libs,libclang_rt.builtins-aarch64-android.a
+    )
 
     add_custom_command(
         TARGET ${TARGET}
