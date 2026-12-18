@@ -289,19 +289,15 @@ std::optional<std::string> i2c::binary::get_build_id(std::string_view filename) 
         if (memcmp(reinterpret_cast<void*>(data + 12), "GNU", 4) != 0) {
             continue;
         }
-        std::stringstream stream;
-        stream << std::hex << std::setw(sizeof(uint8_t) * 2);
-        auto build_id_addr = reinterpret_cast<uint8_t*>(data + 16);
-        for (int i = 0; i < 5; i++) {
-            uint32_t value;
-            auto ptr = (reinterpret_cast<uint8_t*>(&value));
-            ptr[0] = *(build_id_addr + i * sizeof(uint32_t) + 3);
-            ptr[1] = *(build_id_addr + i * sizeof(uint32_t) + 2);
-            ptr[2] = *(build_id_addr + i * sizeof(uint32_t) + 1);
-            ptr[3] = *(build_id_addr + i * sizeof(uint32_t));
-            stream << value;
+        constexpr char hex[] = "0123456789abcdef";
+        auto const* bytes = reinterpret_cast<uint8_t const*>(data + 16);
+        std::string build_id;
+        build_id.reserve(2 * note->n_descsz);
+        for (uint32_t i = 0; i < note->n_descsz; ++i) {
+            build_id += hex[bytes[i] >> 4];
+            build_id += hex[bytes[i] & 0x0f];
         }
-        return stream.str();
+        return build_id;
     }
     return std::nullopt;
 }
