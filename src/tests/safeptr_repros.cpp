@@ -201,6 +201,24 @@ TEST(safeptr_empty_conversion) {
     LOG_OK("Default, null, moved-from, and cleared safe_ptr conversion is null-safe");
 }
 
+TEST(safeptr_static_final_release) {
+    using namespace i2c::functions;
+    initialize();
+
+    // Keep the final owner until dlclose. On a normal quit IL2CPP has already
+    // destroyed the collector by then. A force-stop skips this regression case.
+    static safe_ptr<Il2CppObject*> retained;
+    auto* object = object_new(defaults->object_class);
+    safe_ptr<Il2CppObject*> local(object);
+    retained = local;
+    local.clear();
+    if (!object || local.convert() || retained.ptr() != object) {
+        LOG_FAIL("Static safe_ptr did not retain the object after releasing its local owner");
+        return;
+    }
+    LOG_OK("Static safe_ptr retained for final release at mod unload");
+}
+
 TEST(countptr_atomic_final_release) {
     Il2CppObject instance{};
     i2c::detail::count_ptr<Il2CppObject> first(&instance), second(first);

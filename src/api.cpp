@@ -1276,6 +1276,21 @@ void i2c::functions::initialize() noexcept {
     log_offset(logger, "GC::Free", reinterpret_cast<uintptr_t>(GC_free));
     log_offset(logger, "GarbageCollector::SetWriteBarrier", reinterpret_cast<uintptr_t>(GarbageCollector_SetWriteBarrier));
     log_offset(logger, "GarbageCollector::AllocateFixed", reinterpret_cast<uintptr_t>(GarbageCollector_AllocateFixed));
+    // Mod statics (including safe_ptr in already-built mods) can outlive the GC.
+    // Resolve the real free targets above before wrapping them. Runtime::Shutdown
+    // sets this flag before tearing down the collector, even while libil2cpp is loaded.
+    static auto const is_shutting_down = reinterpret_cast<int32_t (*)()>(dlsym(imagehandle, "mono_runtime_is_shutting_down"));
+    if (is_shutting_down) {
+        static auto const free_fixed = gc_free_fixed;
+        static auto const free_gc = GC_free;
+        gc_free_fixed = [](void* addr) {
+            if (!is_shutting_down()) free_fixed(addr);
+        };
+        GC_free = [](void* addr) {
+            if (!is_shutting_down()) free_gc(addr);
+        };
+    }
+
     initialized = true;
     logger.info("i2c::functions: initialize: Successfully loaded all il2cpp functions!");
 }
