@@ -5,7 +5,11 @@
 
 #include "vm/MetadataDeserialization.h"
 
+#include <algorithm>
+#include <cstring>
 #include <mutex>
+#include <optional>
+#include <unordered_map>
 
 // #include <unistd.h>
 
@@ -1300,22 +1304,47 @@ void i2c::functions::initialize() noexcept {
 
 // static void init_api(Paper::LoggerContext const& logger, void* imagehandle);
 
+namespace {
+    struct gc_alloc_record {
+        size_t size;
+        bool used_gc;
+    };
+
+    std::mutex gc_alloc_records_mutex;
+    std::unordered_map<void*, gc_alloc_record> gc_alloc_records;
+}
+
 [[nodiscard]] void* i2c::gc_alloc_specific(size_t sz) noexcept {
     // This function assumes il2cpp_functions will be called at a reasonable time, instead will warn you on allocating unsafe memory.
-    if (functions::has_gc_funcs) {
+    void* ptr = nullptr;
+    bool const used_gc = functions::has_gc_funcs;
+    if (used_gc) {
         // We should absolutely panic if we thought we had the allocation function, but it gave us null.
-        auto ptr = CRASH_UNLESS(functions::GarbageCollector_AllocateFixed(sz, nullptr));
-        return ptr;
+        ptr = CRASH_UNLESS(functions::GarbageCollector_AllocateFixed(sz, nullptr));
     } else {
-        auto ptr = calloc(1, sz);
+        ptr = calloc(1, sz);
         logger.warn("Allocation at: {} for size: {} fallback to calloc!", fmt::ptr(ptr), sz);
-        return ptr;
     }
+    if (ptr != nullptr) {
+        std::scoped_lock lock(gc_alloc_records_mutex);
+        gc_alloc_records[ptr] = gc_alloc_record{sz, used_gc};
+    }
+    return ptr;
 }
 
 void i2c::gc_free_specific(void* ptr) noexcept {
-    // TODO: Also check if a GC free would have been valid?
-    if (functions::has_gc_funcs) {
+    if (ptr == nullptr) {
+        return;
+    }
+    bool used_gc = functions::has_gc_funcs;
+    {
+        std::scoped_lock lock(gc_alloc_records_mutex);
+        if (auto it = gc_alloc_records.find(ptr); it != gc_alloc_records.end()) {
+            used_gc = it->second.used_gc;
+            gc_alloc_records.erase(it);
+        }
+    }
+    if (used_gc) {
         functions::GC_free(ptr);
     } else {
         free(ptr);
@@ -1323,8 +1352,34 @@ void i2c::gc_free_specific(void* ptr) noexcept {
 }
 
 [[nodiscard]] void* i2c::gc_realloc_specific(void* ptr, size_t new_size) noexcept {
-    auto new_ptr = gc_alloc_specific(new_size);
-    memcpy(new_ptr, ptr, new_size);
+    if (ptr == nullptr) {
+        return new_size == 0 ? nullptr : gc_alloc_specific(new_size);
+    }
+    if (new_size == 0) {
+        gc_free_specific(ptr);
+        return nullptr;
+    }
+
+    std::optional<gc_alloc_record> old_record;
+    {
+        std::scoped_lock lock(gc_alloc_records_mutex);
+        if (auto it = gc_alloc_records.find(ptr); it != gc_alloc_records.end()) {
+            old_record = it->second;
+        }
+    }
+    if (!old_record) {
+        logger.warn("gc_realloc_specific called with untracked pointer: {}", fmt::ptr(ptr));
+        return nullptr;
+    }
+
+    auto* new_ptr = gc_alloc_specific(new_size);
+    if (new_ptr == nullptr) {
+        return nullptr;
+    }
+    auto const copy_size = std::min(old_record->size, new_size);
+    if (copy_size > 0) {
+        memcpy(new_ptr, ptr, copy_size);
+    }
     gc_free_specific(ptr);
     return new_ptr;
 }

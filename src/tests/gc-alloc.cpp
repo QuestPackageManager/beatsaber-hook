@@ -132,3 +132,65 @@ TEST(gc_allocator_clear_with_safeptr) {
     if (!is_alive()) LOG_OK("Object is collectible after releasing the remaining safe_ptr");
     else LOG_FAIL("Object survived after releasing the remaining safe_ptr");
 }
+
+TEST(gc_realloc_specific_bounds) {
+    i2c::functions::initialize();
+
+    // nullptr realloc acts as allocation; zero-size realloc frees and returns nullptr.
+    auto* buf = static_cast<unsigned char*>(i2c::gc_realloc_specific(nullptr, 16));
+    if (!buf) {
+        LOG_FAIL("gc_realloc_specific(nullptr, 16) returned nullptr");
+        return;
+    }
+    for (size_t i = 0; i < 16; ++i) {
+        buf[i] = static_cast<unsigned char>(0xA0 + i);
+    }
+
+    // Grow substantially past the original allocation; only the original 16 bytes may be copied
+    // and the extended tail must stay zero-initialized (no over-read from adjacent memory).
+    constexpr size_t grown_size = 64 * 1024;
+    buf = static_cast<unsigned char*>(i2c::gc_realloc_specific(buf, grown_size));
+    if (!buf) {
+        LOG_FAIL("gc_realloc_specific grow failed");
+        return;
+    }
+    for (size_t i = 0; i < 16; ++i) {
+        if (buf[i] != static_cast<unsigned char>(0xA0 + i)) {
+            LOG_FAIL("gc_realloc_specific grow corrupted prefix at byte {}", i);
+            i2c::gc_free_specific(buf);
+            return;
+        }
+    }
+    for (size_t i = 16; i < grown_size; ++i) {
+        if (buf[i] != 0) {
+            LOG_FAIL("gc_realloc_specific grow had non-zero tail at byte {} (possible over-read)", i);
+            i2c::gc_free_specific(buf);
+            return;
+        }
+    }
+
+    // Shrink preserves prefix.
+    buf = static_cast<unsigned char*>(i2c::gc_realloc_specific(buf, 8));
+    if (!buf) {
+        LOG_FAIL("gc_realloc_specific shrink failed");
+        return;
+    }
+    for (size_t i = 0; i < 8; ++i) {
+        if (buf[i] != static_cast<unsigned char>(0xA0 + i)) {
+            LOG_FAIL("gc_realloc_specific shrink corrupted prefix at byte {}", i);
+            i2c::gc_free_specific(buf);
+            return;
+        }
+    }
+
+    // Zero-size realloc frees and returns nullptr; freeing nullptr is a no-op.
+    auto* freed = i2c::gc_realloc_specific(buf, 0);
+    i2c::gc_free_specific(nullptr);
+    if (freed != nullptr) {
+        LOG_FAIL("gc_realloc_specific(ptr, 0) did not return nullptr");
+        i2c::gc_free_specific(freed);
+        return;
+    }
+
+    LOG_OK("gc_realloc_specific grow, shrink, nullptr, and zero-size bounds checks passed");
+}
