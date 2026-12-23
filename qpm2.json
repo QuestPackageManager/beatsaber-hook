@@ -1,7 +1,7 @@
 {
   "configVersion": "2.0.0",
   "id": "beatsaber-hook",
-  "version": "9.4.3",
+  "version": "10.0.1",
   "additionalData": {
     "description": "",
     "license": "",
@@ -13,10 +13,10 @@
         "pwsh ./build.ps1"
       ],
       "qmod": [
-        "qpm qmod zip"
+        "qpm2 qmod zip"
       ],
       "tests": [
-        "qpm qmod zip test-beatsaber-hook --import mod.tests.json"
+        "qpm2 qmod zip test-beatsaber-hook --import mod.tests.json"
       ]
     },
     "ndk": "^30.0.16248370",
@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "scotland2": {
-      "versionRange": "^0.1.10",
+      "versionRange": "=0.2.0",
       "qmod": "none"
     },
     "libil2cpp": {
@@ -46,11 +46,11 @@
       "qmod": "none"
     },
     "paper2_scotland2": {
-      "versionRange": "^4.4.0",
+      "versionRange": "^4.8.2",
       "qmod": "required"
     },
     "flamingo": {
-      "versionRange": "^1.2.1",
+      "versionRange": "^1.3.4",
       "qmod": "required"
     }
   },
