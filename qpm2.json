@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "scotland2": {
-      "versionRange": "=0.2.0",
+      "versionRange": "^0.2.0",
       "qmod": "none"
     },
     "libil2cpp": {
