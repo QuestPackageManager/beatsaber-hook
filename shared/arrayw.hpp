@@ -80,9 +80,9 @@ struct ArrayW {
         return *this;
     }
     template <typename U>
-    requires(std::is_convertible_v<U, T>)
+    requires(i2c::abi_convertible_to<U, T>)
     constexpr ArrayW& operator=(ArrayW<U> rhs) noexcept {
-        return operator=(static_cast<ptr>(rhs.val));
+        return operator=(static_cast<ptr>(rhs.convert()));
     }
 
     constexpr void* convert() const noexcept { return const_cast<void*>(static_cast<void*>(val)); }

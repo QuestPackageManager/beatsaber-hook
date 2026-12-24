@@ -89,9 +89,9 @@ struct ListW {
         return *this;
     }
     template <typename U>
-    requires(std::is_convertible_v<U, T>)
+    requires(i2c::abi_convertible_to<U, T>)
     constexpr ListW& operator=(ListW<U> rhs) noexcept {
-        return operator=(static_cast<ptr>(rhs.val));
+        return operator=(static_cast<ptr>(rhs.convert()));
     }
 
     static ListW New(il2cpp_array_size_t size = 0) { return ListW(size); }
