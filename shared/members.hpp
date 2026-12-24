@@ -50,6 +50,14 @@ namespace i2c {
             return ptr;
         }
 
+        inline bool has_method_pointer(MethodInfo const* method) noexcept {
+#ifdef UNITY_6
+            // Fully shared value-type generics can use the shared entry point.
+            if (method->has_full_generic_sharing_signature && method->virtualMethodPointer && method->invoker_method) return true;
+#endif
+            return method->methodPointer != nullptr;
+        }
+
         template <typename T = void, type_check::has_class... TArgs>
         requires(type_check::full_type<remove_result_t<T>>)
         T run_method_impl(find_class_info klass, auto&& class_or_inst, find_method_info method, auto&&... args) noexcept(i2c::is_result_v<T>) {
@@ -64,14 +72,7 @@ namespace i2c {
             if (!method_info) {
                 return result_or_throw<T>("Method cannot be null");
             }
-            bool has_method_pointer = method_info->methodPointer != nullptr;
-#ifdef UNITY_6
-            // Fully shared value-type generics may have no direct-call entry
-            // point. runtime_invoke uses their shared entry point and invoker.
-            has_method_pointer |= method_info->has_full_generic_sharing_signature &&
-                                  method_info->virtualMethodPointer && method_info->invoker_method;
-#endif
-            if (!has_method_pointer) {
+            if (!has_method_pointer(method_info)) {
                 return result_or_throw<T>("Method pointer cannot be null (did you call an abstract method directly?)");
             }
             if (!types_checked) {
@@ -276,7 +277,14 @@ namespace i2c {
             return result_or_throw<T>("Could not find class for new_ctor!");
         }
         Il2CppObject* obj;
+        find_method_info ctor(".ctor");
         if constexpr (Manual) {
+            // Resolve before allocating. Once the constructor runs, it can publish this even if it throws.
+            auto method = find_method(klass, {".ctor", {}, {extract_type(args)...}});
+            if (!method || !method->invoker_method || !detail::has_method_pointer(method)) {
+                return result_or_throw<T>("Could not find a callable constructor for new_ctor!");
+            }
+            ctor.data = method;
             auto manual = create_manual(klass);
             if (!manual) {
                 return result_or_throw<T>(std::move(manual).error());
@@ -290,11 +298,11 @@ namespace i2c {
             return result_or_throw<T>("Failed to allocate object!");
         }
         if constexpr (is_result_v<T>) {
-            if (auto res = run_method<result<void>>(obj, ".ctor", std::forward<decltype(args)>(args)...); !res) {
+            if (auto res = run_method<result<void>>(obj, std::move(ctor), std::forward<decltype(args)>(args)...); !res) {
                 return T(std::unexpect, std::move(res.error()));
             }
         } else {
-            run_method(obj, ".ctor", std::forward<decltype(args)>(args)...);
+            run_method(obj, std::move(ctor), std::forward<decltype(args)>(args)...);
         }
         return static_cast<T>(obj);
     }
