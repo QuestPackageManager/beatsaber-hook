@@ -49,7 +49,7 @@
         "qmod": "required"
       },
       "paper2_scotland2": {
-        "versionRange": "^4.8.2",
+        "versionRange": "^4.9.0",
         "qmod": "required"
       },
       "libil2cpp": {
@@ -79,8 +79,8 @@
       "restoredEnv": {}
     },
     "paper2_scotland2": {
-      "restoredVersion": "4.8.2",
-      "qpkgChecksum": "6efe8958388aef354d6b316f5825efef1aea52d639dcbb1ba0ae40a3ef930393",
+      "restoredVersion": "4.9.0",
+      "qpkgChecksum": "89c71c75d4c1a000807d7201a7cae8f9e850e5e2ee721398db1e25e035df02fc",
       "restoredBinaries": [
         "build/arm64-v8a/libpaper2_scotland2.so"
       ],
@@ -96,7 +96,7 @@
     },
     "flamingo": {
       "restoredVersion": "1.3.4",
-      "qpkgChecksum": "516e3772362ae5722d293c6159abac55389506d7c3d96eef5b0ec5092460f60b",
+      "qpkgChecksum": "a80da814f2312fa9d92ee012adeaee0ef028dc6aba15abbe9553be5982d8b51b",
       "restoredBinaries": [
         "build/libflamingo.so"
       ],

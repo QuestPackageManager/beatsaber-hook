@@ -46,7 +46,7 @@
       "qmod": "none"
     },
     "paper2_scotland2": {
-      "versionRange": "^4.8.2",
+      "versionRange": "^4.9.0",
       "qmod": "required"
     },
     "flamingo": {
