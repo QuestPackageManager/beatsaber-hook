@@ -232,3 +232,28 @@ TEST(listw) {
         LOG_FAIL("ListW test failed: {}", e.what());
     }
 }
+
+static_assert(!std::is_assignable_v<ListW<float>&, ListW<int>>);
+static_assert(!std::is_assignable_v<ArrayW<float>&, ArrayW<int>>);
+
+TEST(abi_collection_assignment) {
+    StringW text("same storage");
+    ArrayW<StringW::ptr> array{static_cast<StringW::ptr>(text)};
+    ListW<StringW::ptr> list{static_cast<StringW::ptr>(text)};
+    ArrayW<StringW> array_view;
+    ListW<StringW> list_view;
+    array_view = array;
+    list_view = list;
+    if (array_view.convert() != array.convert() || list_view.convert() != list.convert() ||
+        array_view[0] != text || list_view[0] != text) {
+        LOG_FAIL("Collection assignment lost storage or contents");
+        return;
+    }
+    array_view = ArrayW<StringW::ptr>{};
+    list_view = ListW<StringW::ptr>{};
+    if (array_view || list_view) {
+        LOG_FAIL("Collection assignment did not propagate null");
+        return;
+    }
+    LOG_OK("ABI-equivalent collection assignment preserves identity and null");
+}
