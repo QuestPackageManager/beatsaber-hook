@@ -56,7 +56,7 @@ namespace i2c {
     BS_HOOKS_EXPORT i2c::result<MethodInfo const*> make_generic(MethodInfo const* method, i2c::view<Il2CppClass const*> types) noexcept;
 
     /// @brief Manually creates an instance of the provided Il2CppClass*. Must be freed using gc_free_specific!
-    /// IL2CPP runs the type initializer. The instance stays pinned until gc_free_specific releases the handle.
+    /// The created instance's type initializer will NOT execute on another thread! Be warned!
     /// @param klass The Il2CppClass* to create an instance of.
     BS_HOOKS_EXPORT i2c::result<Il2CppObject*> create_manual(Il2CppClass const* klass) noexcept;
 

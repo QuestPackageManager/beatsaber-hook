@@ -3,7 +3,6 @@
 #include "arrayw.hpp"
 #include "debug.hpp"
 #include "members.hpp"
-#include "manual.hpp"
 
 struct hash_pair {
     template <typename T1, typename T2>
@@ -428,27 +427,18 @@ i2c::result<Il2CppObject*> i2c::create_manual(Il2CppClass const* klass) noexcept
     if (!klass->initialized) {
         return std::unexpected(fmt::format("cannot create an instance of the uninitialized class {}", class_standard_name(klass)));
     }
-    functions::initialize();
-    // il2cpp_object_new runs Runtime::ClassInit under the runtime's lock and
-    // converts a throwing type initializer to a null result at the API boundary.
-    auto* obj = functions::object_new(klass);
-    if (!obj) {
-        return std::unexpected(fmt::format("failed to initialize or allocate {}", class_standard_name(klass)));
-    }
-    // Keep the existing explicit lifetime contract without writing class flags
-    // or freeing managed storage that a constructor may have published.
-    auto handle = functions::gchandle_new(obj, true);
-    if (!handle) {
-        return std::unexpected("failed to pin the manual instance");
-    }
-    try {
-        std::lock_guard lock(detail::manual_mutex);
-        if (detail::manual_handles.emplace(obj, handle).second) {
-            return obj;
+    if (klass->has_cctor) {
+        functions::initialize();
+        try {
+            functions::runtime_class_init(const_cast<Il2CppClass*>(klass));
+        } catch (...) {
+            return std::unexpected(fmt::format("the class initializer of {} failed", class_standard_name(klass)));
         }
-    } catch (...) {
-        // Do not leak a root if registration fails in this noexcept API.
     }
-    functions::gchandle_free(handle);
-    return std::unexpected("failed to register the manual instance");
+    auto obj = reinterpret_cast<Il2CppObject*>(gc_alloc_specific(klass->instance_size));
+    if (!obj) {
+        return std::unexpected(fmt::format("the garbage collector refused a {} byte instance of {}", klass->instance_size, class_standard_name(klass)));
+    }
+    obj->klass = const_cast<Il2CppClass*>(klass);
+    return obj;
 }
