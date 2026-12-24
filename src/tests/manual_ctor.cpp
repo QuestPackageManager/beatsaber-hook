@@ -1,53 +1,92 @@
 #include "members.hpp"
 #include "tests.hpp"
 
-namespace {
-    // Count manual releases in the serial test. Support both the fixed
-    // allocator and the handle-backed implementation of create_manual.
-    int releases;
-    decltype(i2c::functions::GC_free) free_block;
-    decltype(i2c::functions::gchandle_free) free_handle;
-}
-
 TEST(manual_ctor_ownership) {
     using namespace i2c;
     functions::initialize();
-    releases = 0;
-    free_block = functions::GC_free;
-    free_handle = functions::gchandle_free;
-    on_scope_exit restore([] {
-        functions::GC_free = free_block;
-        functions::gchandle_free = free_handle;
-    });
-    functions::GC_free = [](void* block) { ++releases; free_block(block); };
-    functions::gchandle_free = [](Il2CppGCHandle handle) { ++releases; free_handle(handle); };
-
     auto* klass = functions::defaults->object_class;
-    // System.Object has no constructor accepting an integer.
-    if (new_ctor<true, true>(klass, 1) || releases != 1) {
-        LOG_FAIL("Manual result error did not release exactly one owner");
+    if (!functions::has_gc_funcs) {
+        LOG_FAIL("Manual allocation test requires the fixed allocator");
+        return;
+    }
+
+    // Count fixed blocks during this serial test.
+    static auto allocate = functions::GarbageCollector_AllocateFixed;
+    static auto release = functions::GC_free;
+    static int allocations, frees;
+    allocations = frees = 0;
+    on_scope_exit restore([] {
+        functions::GarbageCollector_AllocateFixed = allocate;
+        functions::GC_free = release;
+    });
+    functions::GarbageCollector_AllocateFixed = [](size_t size, void* desc) {
+        ++allocations;
+        return allocate(size, desc);
+    };
+    functions::GC_free = [](void* ptr) {
+        ++frees;
+        release(ptr);
+    };
+
+    if (new_ctor<true, true>(klass, 1)) {
+        LOG_FAIL("Missing constructor returned an instance");
         return;
     }
     try {
         new_ctor<false, true>(klass, 1);
-        LOG_FAIL("Missing manual constructor did not throw");
+        LOG_FAIL("Missing constructor did not throw");
         return;
-    } catch (trace_exception const&) {
-        if (releases != 2) {
-            LOG_FAIL("Manual exception did not release exactly one owner");
+    } catch (trace_exception const&) {}
+    if (allocations || frees) {
+        LOG_FAIL("Missing constructor allocated a manual instance");
+        return;
+    }
+
+    auto instance = new_ctor<true, true>(klass);
+    if (!instance || allocations != 1 || frees) {
+        LOG_FAIL("Manual construction did not return a caller-owned instance");
+        return;
+    }
+    gc_free_specific(*instance);
+    if (frees != 1) {
+        LOG_FAIL("Explicit free did not release the manual instance");
+        return;
+    }
+    // The method cache retains these addresses. Only change private copies.
+    static auto copy = *klass;
+    static auto ctor = *find_method(klass, {".ctor", 0});
+    static MethodInfo const* method = &ctor;
+    static void* published;
+    copy.methods = &method;
+    copy.method_count = 1;
+    ctor.klass = &copy;
+    ctor.invoker_method = [](Il2CppMethodPointer, MethodInfo const*, void* self, void**, void*) {
+        published = self;
+        functions::raise_exception(functions::get_exception_argument_null("test"));
+    };
+
+    for (bool capture : {true, false}) {
+        published = nullptr;
+        int before = frees;
+        try {
+            if (capture) {
+                if (new_ctor<true, true>(&copy)) {
+                    LOG_FAIL("Throwing constructor returned an instance");
+                    return;
+                }
+            } else {
+                new_ctor<false, true>(&copy);
+                LOG_FAIL("Constructor exception did not reach the caller");
+                return;
+            }
+        } catch (trace_exception const&) {
+            if (capture) throw;
+        }
+        if (!published || frees != before) {
+            LOG_FAIL("Throwing constructor lost the published manual instance");
             return;
         }
+        gc_free_specific(published);
     }
-    auto instance = new_ctor<true, true>(klass);
-    if (!instance) {
-        LOG_FAIL("Manual System.Object constructor failed");
-        return;
-    }
-    bool retained = releases == 2;
-    gc_free_specific(*instance);
-    if (!retained || releases != 3) {
-        LOG_FAIL("Manual success did not transfer ownership exactly once");
-        return;
-    }
-    LOG_OK("Manual constructor ownership balanced on success, error and throw");
+    LOG_OK("Manual construction skips allocation on lookup failure and preserves published instances on throw");
 }
