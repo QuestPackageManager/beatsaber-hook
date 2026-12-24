@@ -31,6 +31,20 @@ static_assert(std::is_constructible_v<ListW<int>, i2c::view<int const>>);
 static_assert(std::is_constructible_v<ListW<StringW>, std::vector<StringW::ptr>>);
 static_assert(std::is_constructible_v<ListW<ArrayW<int>>, std::vector<Array<int>*>>);
 
+TEST(listw_back_predicate) {
+    ListW<int> values{2, 3, 4, 5};
+    auto even = [](int x) { return x % 2 == 0; };
+    auto const& view = values;
+    static_assert(std::is_same_v<decltype(view.back(even)), int const&>);
+    values.back(even) = 8;
+    if (values[0] != 2 || values[2] != 8 || &view.back(even) != &values[2] ||
+        view.back_or_default([](int x) { return x < 0; }) != 0) {
+        LOG_FAIL("ListW::back did not select the last matching element");
+        return;
+    }
+    LOG_OK("ListW predicate back returns the last matching reference");
+}
+
 TEST(listw_collection_constructors) {
     std::vector<int> const values{7, 13, 29};
     for (auto list : {ListW<int>({7, 13, 29}), ListW<int>(values), ListW<int>(std::span<int const>(values))}) {
