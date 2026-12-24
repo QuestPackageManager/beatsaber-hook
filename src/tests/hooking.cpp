@@ -52,6 +52,25 @@ TEST(queue_hook) {
     LOG_OK("Hook test complete");
 }
 
+MAKE_HOOK(parse_test, ({"System", "Int32"}, "Parse", false), int32_t, Il2CppString* input) {
+    return parse_test(input);
+}
+
+TEST(try_invoke_original) {
+    namespace f = i2c::functions;
+    INSTALL_HOOK(i2c::logger, parse_test);
+    auto valid = i2c::try_invoke_original<hook_parse_test>(f::string_new("42"));
+    auto invalid = i2c::try_invoke_original<hook_parse_test>(f::string_new("invalid"));
+    UNINSTALL_HOOK(i2c::logger, parse_test);
+
+    auto* format = f::class_from_name(f::get_corlib(), "System", "FormatException");
+    if (valid != 42 || invalid || f::object_get_class(reinterpret_cast<Il2CppObject*>(invalid.error())) != format) {
+        LOG_FAIL("Expected 42 and a managed FormatException from Int32.Parse");
+        return;
+    }
+    LOG_OK("try_invoke_original returned the value and the managed exception");
+}
+
 // Below only test for compilation
 
 // Test match hook

@@ -5,6 +5,9 @@
 #include "flamingo/hook-metadata.hpp"
 #include "flamingo/installer.hpp"
 
+#include <array>
+#include <expected>
+
 #ifndef __aarch64__
 #error Hooking is only supported on ARM64 platforms!
 #endif
@@ -114,6 +117,40 @@ namespace i2c {
 #else
         constexpr bool match_hookable = true;
 #endif
+    }
+
+    /// For installed, non-generic managed hooks declared without a trailing MethodInfo*.
+    /// Pass self first for instance methods. Managed failures return the borrowed exception.
+    /// Missing or incompatible hook metadata throws trace_exception.
+    template <detail::hook_struct Hook, class... Args>
+    [[nodiscard]] auto try_invoke_original(Args&&... args) {
+        return []<class R, class... A>(R (*next)(A...), std::type_identity_t<A>... values) -> std::expected<R, Il2CppException*> {
+            auto* method = Hook::addr();
+            if (!method || !next || !method->invoker_method || method->is_generic || method->is_inflated)
+                throw trace_exception("Expected an installed non-generic managed hook");
+            bool instance = !(method->flags & METHOD_ATTRIBUTE_STATIC);
+            if (sizeof...(A) != method->parameters_count + size_t(instance))
+                throw trace_exception("Hook argument count does not match the managed method");
+
+            // Avoid re-entering the hook. The generated invoker must still see the real metadata.
+            struct Call : MethodInfo { MethodInfo const* original; };
+            Call call{*method, method};
+            call.methodPointer = reinterpret_cast<Il2CppMethodPointer>(next);
+            call.invoker_method = [](Il2CppMethodPointer fn, MethodInfo const* info, void* self, void** params, void* result) {
+                auto* original = static_cast<Call const*>(info)->original;
+                original->invoker_method(fn, original, self, params, result);
+            };
+
+            std::array<void*, sizeof...(A)> params{to_object<false>(values)...};
+            Il2CppException* ex = nullptr;
+            auto* result = functions::runtime_invoke(&call, instance ? params[0] : nullptr, params.data() + instance, &ex);
+            if (ex)
+                return std::unexpected(ex);
+            if constexpr (!std::is_void_v<R>)
+                return from_object<R, true>(result);
+            else
+                return {};
+        }(*Hook::trampoline(), std::forward<Args>(args)...);
     }
 
     template <detail::hook_struct T, detail::is_logger L>
