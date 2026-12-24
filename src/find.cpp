@@ -325,17 +325,14 @@ MethodInfo const* i2c::find_method(find_class_info const& class_info, find_metho
     if (auto by_vtable = std::get_if<find_method_info::by_vtable>(&info.data)) {
         auto klass = RET_DEF_UNLESS(logger, find_class(class_info));
         functions::initialize();
-        if (!klass->initialized_and_no_error) {
-            functions::Class_Init(klass);
-        }
-        auto declaring = find_class(by_vtable->declaring_class);
-        if (!declaring->initialized_and_no_error) {
-            functions::Class_Init(declaring);
-        }
+        auto declaring = RET_DEF_UNLESS(logger, find_class(by_vtable->declaring_class));
         int slot = by_vtable->slot;
+        RET_DEF_UNLESS(logger, slot >= 0);
+        RET_DEF_UNLESS(logger, klass->initialized_and_no_error || functions::Class_Init(klass));
+        RET_DEF_UNLESS(logger, declaring->initialized_and_no_error || functions::Class_Init(declaring));
         if (!functions::class_is_interface(declaring)) {
             RET_DEF_UNLESS(logger, slot < klass->vtable_count);
-            auto method = klass->vtable[slot].method;
+            auto method = RET_DEF_UNLESS(logger, klass->vtable[slot].method);
 
             if (method->slot != slot) {
                 logger.warn("Resolving vtable slot led to a method info with a different slot! is this method abstract?");
