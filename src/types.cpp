@@ -427,19 +427,18 @@ i2c::result<Il2CppObject*> i2c::create_manual(Il2CppClass const* klass) noexcept
     if (!klass->initialized) {
         return std::unexpected(fmt::format("cannot create an instance of the uninitialized class {}", class_standard_name(klass)));
     }
+    if (klass->has_cctor) {
+        functions::initialize();
+        try {
+            functions::runtime_class_init(const_cast<Il2CppClass*>(klass));
+        } catch (...) {
+            return std::unexpected(fmt::format("the class initializer of {} failed", class_standard_name(klass)));
+        }
+    }
     auto obj = reinterpret_cast<Il2CppObject*>(gc_alloc_specific(klass->instance_size));
     if (!obj) {
         return std::unexpected(fmt::format("the garbage collector refused a {} byte instance of {}", klass->instance_size, class_standard_name(klass)));
     }
     obj->klass = const_cast<Il2CppClass*>(klass);
-    // Call cctor, we don't bother making a new thread for the type initializer. BE WARNED!
-    if (klass->has_cctor && !klass->cctor_finished_or_no_cctor && !klass->cctor_started) {
-        obj->klass->cctor_started = true;
-        auto cctor = run_method<result<>>(obj->klass, ".cctor");
-        obj->klass->cctor_finished_or_no_cctor = true;
-        if (!cctor) {
-            return std::unexpected(fmt::format("the class initializer of {} failed: {}", class_standard_name(klass), cctor.error()));
-        }
-    }
     return obj;
 }
