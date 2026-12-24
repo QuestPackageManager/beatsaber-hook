@@ -7,7 +7,6 @@
 #include <future>
 
 namespace i2c::threading {
-    // One environment per thread across all translation units in this module.
     inline thread_local JNIEnv* env = nullptr;
     static inline int current_thread_id() noexcept {
         return gettid();
