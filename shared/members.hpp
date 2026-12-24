@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include "api.hpp"
 #include "exceptions.hpp"
 #include "find.hpp"
@@ -289,6 +291,9 @@ namespace i2c {
         if (!obj) {
             return result_or_throw<T>("Failed to allocate object!");
         }
+        // Transfer the manual root to the caller only after .ctor succeeds.
+        // Both a returned error and an exception must release it.
+        std::unique_ptr<Il2CppObject, decltype(&gc_free_specific)> owner(Manual ? obj : nullptr, gc_free_specific);
         if constexpr (is_result_v<T>) {
             if (auto res = run_method<result<void>>(obj, ".ctor", std::forward<decltype(args)>(args)...); !res) {
                 return T(std::unexpect, std::move(res.error()));
@@ -296,6 +301,7 @@ namespace i2c {
         } else {
             run_method(obj, ".ctor", std::forward<decltype(args)>(args)...);
         }
+        owner.release();
         return static_cast<T>(obj);
     }
 
