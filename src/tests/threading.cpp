@@ -85,6 +85,23 @@ TEST(thread_id) {
     LOG_OK("il2cpp_thread thread id test completed");
 }
 
+JNIEnv* read_test_jni_env();
+
+TEST(jni_env_across_translation_units) {
+    std::thread worker([] {
+        auto* thread = i2c::threading::attach_thread();
+        auto* local = i2c::threading::env;
+        bool shared = local && read_test_jni_env() == local;
+        i2c::threading::detach_thread(thread);
+        if (!shared || read_test_jni_env() || i2c::threading::env) {
+            LOG_FAIL("JNI environment did not follow attach/detach across translation units");
+            return;
+        }
+        LOG_OK("JNI environment shared across translation units and cleared on detach");
+    });
+    worker.join();
+}
+
 TEST(jni_env) {
     LOG_OK("Starting il2cpp_thread JNI env test");
 
