@@ -2,6 +2,7 @@
 
 #include "binary.hpp"
 #include "capstone.hpp"
+#include "metadata_lookup.hpp"
 
 #include "vm/MetadataDeserialization.h"
 
@@ -811,8 +812,11 @@ static void find_class_get_ptr_class(Paper::LoggerContext const& logger) {
  */
 void i2c::functions::find_il2cpp_defaults(Paper::LoggerContext const& logger) noexcept {
 #ifdef UNITY_6
-    auto pcAddr = cs::getpcaddr<1, 1>(reinterpret_cast<uint32_t*>(get_corlib));
-    defaults = reinterpret_cast<decltype(defaults)>(std::get<2>(*pcAddr));
+    auto address = detail::metadata_address(cs::getpcaddr<1, 1>(reinterpret_cast<uint32_t*>(get_corlib)));
+    if (!address) {
+        SAFE_ABORT("Failed to resolve il2cpp_defaults from get_corlib!");
+    }
+    defaults = reinterpret_cast<decltype(defaults)>(address);
 
     logger.debug("il2cpp_defaults found: {} (offset: {:X})", fmt::ptr(defaults), reinterpret_cast<uintptr_t>(defaults) - binary::get_real_offset(0));
 #else
@@ -824,9 +828,15 @@ void i2c::functions::find_il2cpp_defaults(Paper::LoggerContext const& logger) no
 
 void i2c::functions::find_s_Assemblies(Paper::LoggerContext const& logger) noexcept {
 #ifdef UNITY_6
-    auto Assembly_GetImage = cs::find_nth_b<1>(reinterpret_cast<const uint32_t*>(domain_assembly_open));
-    auto pcAddr = cs::getpcaddr<1, 1>(*Assembly_GetImage);
-    s_Assemblies = reinterpret_cast<decltype(s_Assemblies)>(std::get<2>(*pcAddr));
+    auto branch = cs::find_nth_b<1>(reinterpret_cast<const uint32_t*>(domain_assembly_open));
+    if (!branch || !*branch) {
+        SAFE_ABORT("Failed to find Assembly::GetImage from domain_assembly_open!");
+    }
+    auto address = detail::metadata_address(cs::getpcaddr<1, 1>(*branch));
+    if (!address) {
+        SAFE_ABORT("Failed to resolve s_Assemblies from Assembly::GetImage!");
+    }
+    s_Assemblies = reinterpret_cast<decltype(s_Assemblies)>(address);
 
     logger.debug(
         "s_Assemblies found: {} (offset: {:X})", fmt::ptr(s_Assemblies), reinterpret_cast<uintptr_t>(s_Assemblies) - binary::get_real_offset(0)
