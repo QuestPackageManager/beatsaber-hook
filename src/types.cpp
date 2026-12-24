@@ -3,6 +3,7 @@
 #include "arrayw.hpp"
 #include "debug.hpp"
 #include "members.hpp"
+#include "manual.hpp"
 
 struct hash_pair {
     template <typename T1, typename T2>
@@ -427,19 +428,27 @@ i2c::result<Il2CppObject*> i2c::create_manual(Il2CppClass const* klass) noexcept
     if (!klass->initialized) {
         return std::unexpected(fmt::format("cannot create an instance of the uninitialized class {}", class_standard_name(klass)));
     }
-    auto obj = reinterpret_cast<Il2CppObject*>(gc_alloc_specific(klass->instance_size));
+    functions::initialize();
+    // il2cpp_object_new runs Runtime::ClassInit under the runtime's lock and
+    // converts a throwing type initializer to a null result at the API boundary.
+    auto* obj = functions::object_new(klass);
     if (!obj) {
-        return std::unexpected(fmt::format("the garbage collector refused a {} byte instance of {}", klass->instance_size, class_standard_name(klass)));
+        return std::unexpected(fmt::format("failed to initialize or allocate {}", class_standard_name(klass)));
     }
-    obj->klass = const_cast<Il2CppClass*>(klass);
-    // Call cctor, we don't bother making a new thread for the type initializer. BE WARNED!
-    if (klass->has_cctor && !klass->cctor_finished_or_no_cctor && !klass->cctor_started) {
-        obj->klass->cctor_started = true;
-        auto cctor = run_method<result<>>(obj->klass, ".cctor");
-        obj->klass->cctor_finished_or_no_cctor = true;
-        if (!cctor) {
-            return std::unexpected(fmt::format("the class initializer of {} failed: {}", class_standard_name(klass), cctor.error()));
+    // Keep the existing explicit lifetime contract without writing class flags
+    // or freeing managed storage that a constructor may have published.
+    auto handle = functions::gchandle_new(obj, true);
+    if (!handle) {
+        return std::unexpected("failed to pin the manual instance");
+    }
+    try {
+        std::lock_guard lock(detail::manual_mutex);
+        if (detail::manual_handles.emplace(obj, handle).second) {
+            return obj;
         }
+    } catch (...) {
+        // Do not leak a root if registration fails in this noexcept API.
     }
-    return obj;
+    functions::gchandle_free(handle);
+    return std::unexpected("failed to register the manual instance");
 }

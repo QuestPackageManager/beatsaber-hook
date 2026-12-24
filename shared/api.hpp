@@ -428,11 +428,9 @@ namespace i2c {
     /// @return The allocated instance.
     [[nodiscard]] BS_HOOKS_EXPORT void* gc_alloc_specific(size_t sz) noexcept;
 
-    /// @brief Deletes the provided allocated instance from the gc_alloc_specific function defined here.
-    /// Other pointers will cause undefined behavior.
-    /// This function will call GC_free if there is both a GC_Alloc and GC_Free implementation available, free otherwise.
-    /// @param sz The pointer to free explicitly.
-    /// @return The allocated instance.
+    /// @brief Releases a gc_alloc_specific allocation or the root held for a create_manual instance.
+    /// A released managed instance can survive while referenced elsewhere. Other pointers are invalid.
+    /// @param ptr The allocation or manual instance to release exactly once.
     BS_HOOKS_EXPORT void gc_free_specific(void* ptr) noexcept;
 
     /// @brief Reallocation implementation is equivalent to: alloc + free

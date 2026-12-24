@@ -1,6 +1,7 @@
 #include "api.hpp"
 
 #include "binary.hpp"
+#include "manual.hpp"
 #include "capstone.hpp"
 
 #include "vm/MetadataDeserialization.h"
@@ -1314,7 +1315,18 @@ void i2c::functions::initialize() noexcept {
 }
 
 void i2c::gc_free_specific(void* ptr) noexcept {
-    // TODO: Also check if a GC free would have been valid?
+    Il2CppGCHandle handle{};
+    {
+        std::lock_guard lock(detail::manual_mutex);
+        if (auto it = detail::manual_handles.find(ptr); it != detail::manual_handles.end()) {
+            handle = it->second;
+            detail::manual_handles.erase(it);
+        }
+    }
+    if (handle) {
+        functions::gchandle_free(handle);
+        return;
+    }
     if (functions::has_gc_funcs) {
         functions::GC_free(ptr);
     } else {
