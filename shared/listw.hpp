@@ -200,8 +200,8 @@ struct ListW {
 
     reference back() { return (*this)[size() - 1]; }
     const_reference back() const { return (*this)[size() - 1]; }
-    reference back(auto&& pred) { return rfind_if(pred); }
-    const_reference back(auto&& pred) const { return rfind_if(pred); }
+    reference back(auto&& pred) { return *rfind_if(pred); }
+    const_reference back(auto&& pred) const { return *rfind_if(pred); }
 
     template <typename... TArgs>
     requires(std::is_default_constructible_v<value> && std::is_copy_constructible_v<value>)
