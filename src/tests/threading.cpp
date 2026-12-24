@@ -26,6 +26,25 @@ TEST(with_args) {
     LOG_OK("il2cpp_thread with args completed");
 }
 
+TEST(named_thread_arguments) {
+    int input = 21;
+    int observed = 0;
+    auto record = [&](int value) { observed = value; };
+    il2cpp_thread worker(record, input);
+    worker.join();
+
+    auto twice = [](int value) { return value * 2; };
+    auto copy = il2cpp_async(std::launch::deferred, twice, input);
+    auto increment = [](int& value) { ++value; };
+    auto reference = il2cpp_async(increment, std::ref(input));
+    reference.get();
+    if (observed != 21 || input != 22 || copy.get() != 42) {
+        LOG_FAIL("Named thread arguments lost copy or reference semantics");
+        return;
+    }
+    LOG_OK("Named thread arguments preserve copies and explicit references");
+}
+
 TEST(async_basic) {
     LOG_OK("Starting il2cpp_async basic test");
 
