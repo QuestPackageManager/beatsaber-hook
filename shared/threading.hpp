@@ -67,9 +67,9 @@ struct il2cpp_thread : public std::thread {
     /// @param args The arguments to pass to the thread (& predicate)
     /// @return created thread, which is the same as you creating a default one
     template <typename F, typename... TArgs>
-    requires(std::is_invocable_v<F, TArgs...>)
+    requires(std::is_invocable_v<std::decay_t<F>, std::decay_t<TArgs>...>)
     explicit il2cpp_thread(F&& pred, TArgs&&... args) :
-        std::thread(&i2c::threading::attached_invoke<F, std::decay_t<TArgs>...>, std::forward<F>(pred), std::forward<TArgs>(args)...) {}
+        std::thread(&i2c::threading::attached_invoke<std::decay_t<F>, std::decay_t<TArgs>...>, std::forward<F>(pred), std::forward<TArgs>(args)...) {}
 
     // Default move ctor
     il2cpp_thread(il2cpp_thread&&) = default;
@@ -83,14 +83,14 @@ struct il2cpp_thread : public std::thread {
 };
 
 template <typename F, typename... TArgs>
-requires(std::is_invocable_v<F, TArgs...>)
-inline std::future<std::invoke_result_t<F, TArgs...>> il2cpp_async(std::launch policy, F&& func, TArgs&&... args) {
-    auto thread_func = &i2c::threading::il2cpp_async_internal<F, TArgs...>;
+requires(std::is_invocable_v<std::decay_t<F>, std::decay_t<TArgs>...>)
+inline std::future<std::invoke_result_t<std::decay_t<F>, std::decay_t<TArgs>...>> il2cpp_async(std::launch policy, F&& func, TArgs&&... args) {
+    auto thread_func = &i2c::threading::il2cpp_async_internal<std::decay_t<F>, std::decay_t<TArgs>...>;
     return std::async<decltype(thread_func), F, TArgs...>(policy, std::move(thread_func), std::forward<F>(func), std::forward<TArgs>(args)...);
 }
 
 template <typename F, typename... TArgs>
-requires(std::is_invocable_v<F, TArgs...>)
-inline std::future<std::invoke_result_t<F, TArgs...>> il2cpp_async(F&& func, TArgs&&... args) {
+requires(std::is_invocable_v<std::decay_t<F>, std::decay_t<TArgs>...>)
+inline std::future<std::invoke_result_t<std::decay_t<F>, std::decay_t<TArgs>...>> il2cpp_async(F&& func, TArgs&&... args) {
     return il2cpp_async<F, TArgs...>(std::launch::any, std::forward<F>(func), std::forward<TArgs>(args)...);
 }
