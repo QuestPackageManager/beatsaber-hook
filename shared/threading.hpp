@@ -7,7 +7,7 @@
 #include <future>
 
 namespace i2c::threading {
-    inline thread_local JNIEnv* env = nullptr;
+    inline thread_local JNIEnv* env;
     static inline int current_thread_id() noexcept {
         return gettid();
     }
