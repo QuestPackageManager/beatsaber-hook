@@ -40,6 +40,35 @@ Typically, the workflow for a mod involves hooking into some existing game funct
 
 This is done simply by calling `i2c::functions::initialize()`, or by calling any `i2c` API function that uses `i2c::functions` internally.
 
+## Weak references
+
+Use `weak_safe_ptr<T>` from [safeptr.hpp](shared/safeptr.hpp) when your code can
+discard an entry after the game releases its managed object. For example, a native
+table can remember which object a piece of metadata belongs to, even if the GC
+later reuses the same address for another object.
+
+```cpp
+safe_ptr<Il2CppObject*> owner = object;
+weak_safe_ptr<Il2CppObject*> weak = owner;  // Same as owner.downgrade().
+owner.clear();
+
+if (auto current = weak.lock()) {
+    // current roots this instance until the last strong copy is released.
+}
+weak.clear();
+```
+
+- As with `safe_ptr`, use `emplace(object)` or assignment to replace a pointer or wrapper
+  such as `StringW`. Use `clear()` to release the reference. Copies share one weak GC handle
+  until the last copy releases it. `weak.swap(other)` exchanges two observers.
+- `std::move(owner).downgrade()` registers the weak handle before releasing that strong copy.
+- `expired()` reports an empty handle or a collected wrapper. `matches(object)` checks
+  managed identity against a known live reference. Both are snapshots and allocate no strong root.
+- Call `lock()` on an IL2CPP-attached thread. For Unity objects, use the main thread.
+  If Unity destroys an object while its managed wrapper is still reachable,
+  `expired()` is false and the wrapper can still match, but `lock()` returns an empty
+  `safe_ptr` when Unity checks are enabled. Recheck any strong Unity reference after a yield.
+
 ## Error Handling
 
 Rather than committing every API to one error-handling style, `beatsaber-hook` generally lets the caller pick between throwing and non-throwing forms.

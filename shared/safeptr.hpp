@@ -4,6 +4,8 @@
 #include "exceptions.hpp"
 #include "types.hpp"
 
+#include <memory>
+
 namespace i2c::detail {
     /// @brief Adds to the reference count of an address. If the address does not exist, initializes a new entry for it to 1.
     /// @param addr The address to add.
@@ -131,6 +133,10 @@ namespace i2c::detail {
 }
 #endif
 
+template <typename T, bool U = i2c::detail::unity_guess<T>>
+requires(i2c::type_check::ref_type<T>)
+struct weak_safe_ptr;
+
 /// @brief Represents a C++ type that wraps a C# pointer, keeping it valid for the entire lifetime of this instance.
 /// Note that Unity objects can still be destroyed, even if their C# pointer remains valid.
 /// Instances must be created at a time such that i2c::functions::initialize is valid for all non-default constructors.
@@ -191,6 +197,16 @@ struct safe_ptr {
     }
 
     constexpr void* convert() const noexcept { return handle ? const_cast<void*>(handle->inst) : nullptr; }
+
+    /// @brief Observe this managed instance without extending its lifetime.
+    [[nodiscard]] weak_safe_ptr<T, U> downgrade() const& { return *this; }
+
+    /// @brief Register the weak handle before releasing this owner. Other strong copies are unaffected.
+    [[nodiscard]] weak_safe_ptr<T, U> downgrade() && {
+        auto weak = downgrade();
+        clear();
+        return weak;
+    }
 
     /// @brief Performs an il2cpp type checked cast from T to U.
     /// This function will throw an exception if the cast fails. i2c::result<T2> can be used to capture errors instead.
@@ -318,4 +334,85 @@ struct safe_ptr {
     };
 
     i2c::detail::count_ptr<wrapper> handle;
+};
+
+namespace i2c::detail {
+    // The only thing shared by copies is the IL2CPP handle. Storing the target here could root it.
+    struct weak_gc_handle {
+        using handle_type = decltype(functions::gchandle_new_weakref(nullptr, false));
+        handle_type handle;
+
+        explicit weak_gc_handle(Il2CppObject* object) {
+            functions::initialize();
+            if (!functions::gchandle_new_weakref || !functions::gchandle_get_target || !functions::gchandle_free) {
+                throw trace_exception("IL2CPP weak GC handle functions are unavailable");
+            }
+            handle = functions::gchandle_new_weakref(object, false);
+            if (!handle) {
+                throw trace_exception("Failed to allocate an IL2CPP weak GC handle");
+            }
+        }
+        weak_gc_handle(weak_gc_handle const&) = delete;
+        weak_gc_handle& operator=(weak_gc_handle const&) = delete;
+        ~weak_gc_handle() { functions::gchandle_free(handle); }
+    };
+}
+
+/// @brief A copyable, non-owning reference to a managed instance. Resolve on an IL2CPP-attached thread.
+/// For Unity objects, lock on Unity's main thread. Destruction and collection are separate events.
+template <typename T, bool U>
+requires(i2c::type_check::ref_type<T>)
+struct weak_safe_ptr {
+    weak_safe_ptr() noexcept = default;
+    weak_safe_ptr(T const& instance) { emplace(instance); }
+    weak_safe_ptr(safe_ptr<T, U> const& owner) : weak_safe_ptr(owner.unchecked_ptr()) {}
+
+    void clear() noexcept { handle.reset(); }
+
+    /// @brief Replace this observer without changing any copies of the old observer.
+    void emplace(T instance) {
+        if (auto* object = i2c::to_object<true>(instance)) {
+            handle = std::make_shared<i2c::detail::weak_gc_handle>(object);
+        } else {
+            clear();
+        }
+    }
+
+    weak_safe_ptr& operator=(T const& instance) {
+        emplace(instance);
+        return *this;
+    }
+
+    void swap(weak_safe_ptr& other) noexcept { handle.swap(other.handle); }
+
+    /// @brief True for an empty handle or a collected managed object. This is only a snapshot.
+    [[nodiscard]] bool expired() const noexcept { return target() == nullptr; }
+
+    /// @brief Check managed identity against a known live reference without allocating a strong root.
+    /// A destroyed Unity shell can still match. An empty or expired handle never matches, even for null.
+    [[nodiscard]] bool matches(T instance) const noexcept {
+        auto* object = i2c::to_object<true>(instance);
+        return object && target() == object;
+    }
+
+    /// @brief Acquire a strong root or return an empty safe_ptr if collected or destroyed.
+    [[nodiscard]] safe_ptr<T, U> lock() const {
+        // The attached thread's stack/registers keep this single lookup live through fixed allocation.
+        auto* object = target();
+        if (!object) {
+            return {};
+        }
+        safe_ptr<T, U> strong(i2c::from_object<T, false>(object));
+        if (!strong) {
+            return {};
+        }
+        return strong;
+    }
+
+   private:
+    [[nodiscard]] Il2CppObject* target() const noexcept {
+        return handle ? i2c::functions::gchandle_get_target(handle->handle) : nullptr;
+    }
+
+    std::shared_ptr<i2c::detail::weak_gc_handle> handle;
 };
